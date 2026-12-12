@@ -2,12 +2,13 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { useCanvasStore } from './store/useCanvasStore';
 import { ReferenceCanvas, screenToWorld } from './components/ReferenceCanvas';
 import { FloatingHud } from './components/FloatingHud';
-import { ContextMenu } from './components/ContextMenu';
+import { ContextMenu, buildNativeContextMenuItems } from './components/ContextMenu';
 import { ColorCurvePanel } from './components/ColorCurvePanel';
 import { CropOverlay } from './components/CropOverlay';
 import { CanvasNode, ImageCanvasNode, Point } from './types';
 import { renderProcessedImage } from './utils/imageProcessor';
 import { exportProjectToLref, importProjectFromLref } from './utils/projectArchive';
+import { exportCanvasToPngBytes } from './utils/canvasExporter';
 import {
   blobToDataUrl,
   copyImageToClipboard,
@@ -18,9 +19,11 @@ import {
   onRequestSaveAndClose,
   openProjectFile,
   readImageFromClipboard,
+  savePngFile,
   saveProjectFile,
   setAlwaysOnTop as bridgeSetAlwaysOnTop,
-  setDocumentDirty
+  setDocumentDirty,
+  showNativeContextMenu
 } from './utils/platformBridge';
 
 function loadImageDimensions(src: string): Promise<{ width: number; height: number; img: HTMLImageElement }> {
@@ -401,6 +404,194 @@ export const App: React.FC = () => {
     }
   }, [loadProjectState, showToast]);
 
+  // Export entire canvas to a lossless PNG image
+  const handleExportCanvasPng = useCallback(async () => {
+    if (nodes.length === 0) {
+      showToast('画布为空，没有可导出的内容');
+      return;
+    }
+
+    try {
+      showToast('正在渲染导出 PNG...');
+      const exported = await exportCanvasToPngBytes(nodes);
+      const baseName = currentProjectPath
+        ? currentProjectPath
+            .split(/[\\/]/)
+            .pop()
+            ?.replace(/\.lref$/i, '') || 'linref-export'
+        : 'linref-export';
+      const res = await savePngFile(exported.bytes, `${baseName}.png`);
+      if (res.saved) {
+        if (exported.clamped) {
+          showToast(`画布尺寸极大，已按最大安全分辨率导出 (${exported.width}×${exported.height})`);
+        } else {
+          showToast(`已导出 PNG (${exported.width}×${exported.height})`);
+        }
+      } else if (res.error) {
+        showToast(`导出 PNG 失败: ${res.error}`);
+      }
+    } catch (err: unknown) {
+      console.error('导出 PNG 发生异常:', err);
+      const msg = err instanceof Error ? err.message : String(err);
+      showToast(`导出 PNG 失败: ${msg}`);
+    }
+  }, [nodes, currentProjectPath, showToast]);
+
+  // Open context menu (native OS menu in Electron, HTML fallback in browser)
+  const handleOpenContextMenu = useCallback(
+    async (screenX: number, screenY: number, targetNode: CanvasNode | null) => {
+      if (isElectron()) {
+        const items = buildNativeContextMenuItems({
+          targetNode,
+          canvasLocked,
+          alwaysOnTop,
+          canUndo,
+          canRedo,
+          noteFontSize,
+          canExportPng: nodes.length > 0
+        });
+        const actionId = await showNativeContextMenu(items);
+        if (!actionId) return;
+
+        switch (actionId) {
+          case 'toggle-grayscale':
+            toggleSelectedGrayscale();
+            break;
+          case 'open-color-curve':
+            setShowColorCurvePanel(true);
+            break;
+          case 'start-crop':
+            if (targetNode?.type === 'image') {
+              setCroppingNodeId(targetNode.id);
+            }
+            break;
+          case 'reset-crop':
+            if (targetNode?.type === 'image') {
+              resetImageCrop(targetNode.id);
+              showToast('已重置图片裁切');
+            }
+            break;
+          case 'rotate-cw':
+            rotateSelected('cw');
+            break;
+          case 'rotate-ccw':
+            rotateSelected('ccw');
+            break;
+          case 'flip-horizontal':
+            flipSelectedHorizontal();
+            break;
+          case 'copy-image':
+            handleCopySelectedImage();
+            break;
+          case 'delete-image':
+          case 'delete-text':
+            deleteSelected();
+            break;
+          case 'edit-text':
+            if (targetNode?.type === 'text') {
+              setEditingTextId(targetNode.id);
+            }
+            break;
+          case 'increase-note-font': {
+            const next = Math.min(64, noteFontSize + 2);
+            changeGlobalNoteFontSize(2);
+            showToast(`便签文字已放大 (${next}px)`);
+            break;
+          }
+          case 'decrease-note-font': {
+            const next = Math.max(10, noteFontSize - 2);
+            changeGlobalNoteFontSize(-2);
+            showToast(`便签文字已缩小 (${next}px)`);
+            break;
+          }
+          case 'undo':
+            undo();
+            break;
+          case 'redo':
+            redo();
+            break;
+          case 'paste-image':
+            handlePasteFromClipboard(
+              screenToWorld(screenX, screenY, viewport, window.innerWidth)
+            );
+            break;
+          case 'import-images':
+            handleImportImagesFromPicker();
+            break;
+          case 'create-text':
+            handleCreateTextNote(
+              screenToWorld(screenX, screenY, viewport, window.innerWidth)
+            );
+            break;
+          case 'pack-grid':
+            packGrid();
+            break;
+          case 'fit-view':
+            fitAllToViewport(window.innerWidth, window.innerHeight);
+            break;
+          case 'toggle-lock':
+            handleToggleCanvasLock();
+            break;
+          case 'toggle-pin':
+            handleToggleAlwaysOnTop();
+            break;
+          case 'save-project':
+            handleSaveProject();
+            break;
+          case 'open-project':
+            handleOpenProject();
+            break;
+          case 'export-png':
+            handleExportCanvasPng();
+            break;
+          case 'open-shortcuts':
+            setShowShortcutsModal(true);
+            break;
+          default:
+            break;
+        }
+        return;
+      }
+
+      setContextMenuState({
+        x: screenX,
+        y: screenY,
+        targetNode
+      });
+    },
+    [
+      canvasLocked,
+      alwaysOnTop,
+      canUndo,
+      canRedo,
+      noteFontSize,
+      nodes.length,
+      viewport,
+      toggleSelectedGrayscale,
+      setCroppingNodeId,
+      resetImageCrop,
+      rotateSelected,
+      flipSelectedHorizontal,
+      handleCopySelectedImage,
+      deleteSelected,
+      setEditingTextId,
+      changeGlobalNoteFontSize,
+      undo,
+      redo,
+      handlePasteFromClipboard,
+      handleImportImagesFromPicker,
+      handleCreateTextNote,
+      packGrid,
+      fitAllToViewport,
+      handleToggleCanvasLock,
+      handleToggleAlwaysOnTop,
+      handleSaveProject,
+      handleOpenProject,
+      handleExportCanvasPng,
+      showToast
+    ]
+  );
+
   // Reset zoom to 100% centered on viewport
   const handleResetZoom = useCallback(() => {
     setViewport((prev) => {
@@ -551,6 +742,11 @@ export const App: React.FC = () => {
           handleOpenProject();
           return;
         }
+        if (keyLower === 'e') {
+          e.preventDefault();
+          handleExportCanvasPng();
+          return;
+        }
         // Note: Cmd/Ctrl + V is handled by the window 'paste' event or fallback here
         return;
       }
@@ -697,6 +893,7 @@ export const App: React.FC = () => {
     handleCopySelectedImage,
     handleSaveProject,
     handleOpenProject,
+    handleExportCanvasPng,
     showToast
   ]);
 
@@ -738,13 +935,7 @@ export const App: React.FC = () => {
         onPointerMoveWorld={(pt) => {
           lastWorldPosRef.current = pt;
         }}
-        onOpenContextMenu={(screenX, screenY, targetNode) => {
-          setContextMenuState({
-            x: screenX,
-            y: screenY,
-            targetNode
-          });
-        }}
+        onOpenContextMenu={handleOpenContextMenu}
       />
 
       {/* Interactive Crop Overlay */}
@@ -793,6 +984,7 @@ export const App: React.FC = () => {
           canUndo={canUndo}
           canRedo={canRedo}
           noteFontSize={noteFontSize}
+          canExportPng={nodes.length > 0}
           onClose={() => setContextMenuState(null)}
           onToggleGrayscale={toggleSelectedGrayscale}
           onOpenColorCurve={() => setShowColorCurvePanel(true)}
@@ -857,6 +1049,7 @@ export const App: React.FC = () => {
           onToggleAlwaysOnTop={handleToggleAlwaysOnTop}
           onSaveProject={handleSaveProject}
           onOpenProject={handleOpenProject}
+          onExportPng={handleExportCanvasPng}
           onOpenShortcutsModal={() => setShowShortcutsModal(true)}
         />
       )}

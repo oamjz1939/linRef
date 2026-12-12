@@ -1,3 +1,12 @@
+export interface NativeContextMenuItem {
+  type?: 'normal' | 'separator' | 'checkbox';
+  id?: string;
+  label?: string;
+  accelerator?: string;
+  checked?: boolean;
+  enabled?: boolean;
+}
+
 export interface ElectronAPI {
   setAlwaysOnTop: (flag: boolean) => Promise<boolean>;
   getAlwaysOnTop: () => Promise<boolean>;
@@ -13,6 +22,11 @@ export interface ElectronAPI {
   openProject: (
     filePath?: string
   ) => Promise<{ canceled: boolean; filePath?: string; data?: Uint8Array; error?: string }>;
+  exportCanvasPng: (payload: {
+    data: Uint8Array;
+    defaultName?: string;
+  }) => Promise<{ saved: boolean; filePath?: string; error?: string }>;
+  showContextMenu: (items: NativeContextMenuItem[]) => Promise<string | null>;
   setDocumentDirty: (dirty: boolean) => Promise<boolean>;
   forceCloseWindow: () => Promise<void>;
   onRequestSaveAndClose: (callback: () => void) => () => void;

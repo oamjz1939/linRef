@@ -35,6 +35,7 @@ const SHORTCUT_LIST: ShortcutEntry[] = [
   { keys: 'Cmd/Ctrl + C', description: '复制当前选中图片到系统剪贴板' },
   { keys: 'Cmd/Ctrl + Z / Shift + Z', description: '撤销 / 重做上一步画布操作' },
   { keys: 'Cmd/Ctrl + S / O', description: '保存 / 打开 .lref 工程文件' },
+  { keys: 'Cmd/Ctrl + E', description: '导出当前画布为整张无损 PNG 图片' },
   { keys: 'Delete / Backspace', description: '删除当前选中的图片或文字便签' },
   { keys: '?', description: '打开 / 关闭快捷键说明弹窗' }
 ];

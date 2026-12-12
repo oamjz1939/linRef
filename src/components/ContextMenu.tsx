@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CanvasNode, ImageCanvasNode } from '../types';
+import type { NativeContextMenuItem } from '../electron.d';
 import {
   Eye,
   Sliders,
@@ -19,6 +20,7 @@ import {
   Pin,
   Save,
   FolderOpen,
+  Download,
   Check,
   Undo2,
   Redo2,
@@ -47,6 +49,8 @@ export interface ContextMenuProps {
   canRedo?: boolean;
   /** Global note font size (px) */
   noteFontSize?: number;
+  /** Whether canvas has content to export as PNG */
+  canExportPng?: boolean;
   /** Close context menu */
   onClose: () => void;
 
@@ -79,7 +83,18 @@ export interface ContextMenuProps {
   onToggleAlwaysOnTop?: () => void;
   onSaveProject?: () => void;
   onOpenProject?: () => void;
+  onExportPng?: () => void;
   onOpenShortcutsModal?: () => void;
+}
+
+export interface NativeMenuBuildState {
+  targetNode: CanvasNode | null;
+  canvasLocked: boolean;
+  alwaysOnTop: boolean;
+  canUndo: boolean;
+  canRedo: boolean;
+  noteFontSize: number;
+  canExportPng: boolean;
 }
 
 function isImageCropped(node: ImageCanvasNode): boolean {
@@ -93,6 +108,184 @@ function isImageCropped(node: ImageCanvasNode): boolean {
   );
 }
 
+export function buildNativeContextMenuItems(
+  state: NativeMenuBuildState
+): NativeContextMenuItem[] {
+  const {
+    targetNode,
+    canvasLocked,
+    alwaysOnTop,
+    canUndo,
+    canRedo,
+    noteFontSize,
+    canExportPng
+  } = state;
+
+  if (targetNode?.type === 'image') {
+    const cropped = isImageCropped(targetNode);
+    return [
+      {
+        id: 'toggle-grayscale',
+        type: 'checkbox',
+        label: '开启 / 关闭黑白模式',
+        accelerator: 'B',
+        checked: targetNode.adjustments.grayscale
+      },
+      {
+        id: 'open-color-curve',
+        label: '色彩与曲线调节...'
+      },
+      { type: 'separator' },
+      {
+        id: 'start-crop',
+        label: '剪裁图片',
+        accelerator: 'C'
+      },
+      {
+        id: 'reset-crop',
+        label: '重置剪裁',
+        enabled: cropped
+      },
+      { type: 'separator' },
+      {
+        id: 'rotate-cw',
+        label: '顺时针旋转 90°',
+        accelerator: 'R'
+      },
+      {
+        id: 'rotate-ccw',
+        label: '逆时针旋转 90°',
+        accelerator: 'Shift+R'
+      },
+      {
+        id: 'flip-horizontal',
+        type: 'checkbox',
+        label: '水平镜像翻转',
+        accelerator: 'H',
+        checked: targetNode.flipX
+      },
+      { type: 'separator' },
+      {
+        id: 'copy-image',
+        label: '复制图片到剪贴板',
+        accelerator: 'CmdOrCtrl+C'
+      },
+      {
+        id: 'delete-image',
+        label: '删除图片',
+        accelerator: 'Delete'
+      }
+    ];
+  }
+
+  if (targetNode?.type === 'text') {
+    return [
+      {
+        id: 'edit-text',
+        label: '编辑便签',
+        enabled: !canvasLocked
+      },
+      { type: 'separator' },
+      {
+        id: 'increase-note-font',
+        label: `放大文字 (当前 ${noteFontSize}px)`,
+        enabled: !canvasLocked && noteFontSize < 64
+      },
+      {
+        id: 'decrease-note-font',
+        label: `缩小文字 (当前 ${noteFontSize}px)`,
+        enabled: !canvasLocked && noteFontSize > 10
+      },
+      { type: 'separator' },
+      {
+        id: 'delete-text',
+        label: '删除便签',
+        accelerator: 'Delete',
+        enabled: !canvasLocked
+      }
+    ];
+  }
+
+  return [
+    {
+      id: 'undo',
+      label: '撤销',
+      accelerator: 'CmdOrCtrl+Z',
+      enabled: canUndo
+    },
+    {
+      id: 'redo',
+      label: '重做',
+      accelerator: 'CmdOrCtrl+Shift+Z',
+      enabled: canRedo
+    },
+    { type: 'separator' },
+    {
+      id: 'paste-image',
+      label: '粘贴图片',
+      accelerator: 'CmdOrCtrl+V'
+    },
+    {
+      id: 'import-images',
+      label: '导入本地图片...'
+    },
+    {
+      id: 'create-text',
+      label: '新建文字便签',
+      accelerator: 'T'
+    },
+    { type: 'separator' },
+    {
+      id: 'pack-grid',
+      label: '快速网格排列',
+      accelerator: 'A'
+    },
+    {
+      id: 'fit-view',
+      label: '视角全局居中',
+      accelerator: 'V'
+    },
+    { type: 'separator' },
+    {
+      id: 'toggle-lock',
+      type: 'checkbox',
+      label: canvasLocked ? '解锁画布' : '锁定画布',
+      accelerator: 'L',
+      checked: canvasLocked
+    },
+    {
+      id: 'toggle-pin',
+      type: 'checkbox',
+      label: '窗口置顶',
+      accelerator: 'P',
+      checked: alwaysOnTop
+    },
+    { type: 'separator' },
+    {
+      id: 'save-project',
+      label: '保存工程',
+      accelerator: 'CmdOrCtrl+S'
+    },
+    {
+      id: 'open-project',
+      label: '打开工程',
+      accelerator: 'CmdOrCtrl+O'
+    },
+    {
+      id: 'export-png',
+      label: '导出为 PNG',
+      accelerator: 'CmdOrCtrl+E',
+      enabled: canExportPng
+    },
+    { type: 'separator' },
+    {
+      id: 'open-shortcuts',
+      label: '快捷键说明',
+      accelerator: '?'
+    }
+  ];
+}
+
 export const ContextMenu: React.FC<ContextMenuProps> = ({
   x,
   y,
@@ -103,6 +296,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   canUndo = false,
   canRedo = false,
   noteFontSize = 16,
+  canExportPng = false,
   onClose,
   onToggleGrayscale,
   onOpenColorCurve,
@@ -128,6 +322,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   onToggleAlwaysOnTop,
   onSaveProject,
   onOpenProject,
+  onExportPng,
   onOpenShortcutsModal
 }) => {
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -183,6 +378,8 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
         left: pos.left,
         top: pos.top,
         minWidth: 232,
+        maxHeight: 'calc(100vh - 16px)',
+        overflowY: 'auto',
         padding: '5px',
         backgroundColor: 'rgba(24, 24, 27, 0.96)',
         backdropFilter: 'blur(16px)',
@@ -383,6 +580,15 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
             label="打开工程"
             shortcut="Cmd/Ctrl+O"
             onClick={() => runAndClose(onOpenProject)}
+          />
+          <MenuItem
+            icon={<Download size={14} />}
+            label="导出为 PNG"
+            shortcut="Cmd/Ctrl+E"
+            disabled={!canExportPng}
+            onClick={() => {
+              if (canExportPng) runAndClose(onExportPng);
+            }}
           />
           <MenuDivider />
           <MenuItem

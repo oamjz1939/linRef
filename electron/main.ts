@@ -1,6 +1,16 @@
-import { app, BrowserWindow, ipcMain, clipboard, nativeImage, dialog } from 'electron';
+import { app, BrowserWindow, ipcMain, clipboard, nativeImage, dialog, Menu } from 'electron';
+import type { MenuItemConstructorOptions } from 'electron';
 import * as path from 'path';
 import * as fs from 'fs';
+
+interface NativeContextMenuItemPayload {
+  type?: 'normal' | 'separator' | 'checkbox';
+  id?: string;
+  label?: string;
+  accelerator?: string;
+  checked?: boolean;
+  enabled?: boolean;
+}
 
 let mainWindow: BrowserWindow | null = null;
 let isDocumentDirty = false;
@@ -290,6 +300,79 @@ function registerIpcHandlers(): void {
       return { canceled: true, error: errorMsg };
     }
   });
+
+  ipcMain.handle(
+    'canvas:export-png',
+    async (_event, payload: { data: Uint8Array; defaultName?: string }) => {
+      if (!mainWindow) return { saved: false, error: '窗口已销毁' };
+
+      try {
+        const defaultName = payload.defaultName || 'linref-export.png';
+        const result = await dialog.showSaveDialog(mainWindow, {
+          title: '导出画布为 PNG 图片',
+          defaultPath: defaultName,
+          filters: [{ name: 'PNG Image', extensions: ['png'] }]
+        });
+        if (result.canceled || !result.filePath) {
+          return { saved: false };
+        }
+
+        let targetPath = result.filePath;
+        if (!targetPath.toLowerCase().endsWith('.png')) {
+          targetPath += '.png';
+        }
+
+        await writeAtomicWithRetry(targetPath, payload.data);
+        return { saved: true, filePath: targetPath };
+      } catch (err: unknown) {
+        console.error('导出 PNG 发生异常:', err);
+        const errorMsg = err instanceof Error ? err.message : String(err);
+        return { saved: false, error: errorMsg };
+      }
+    }
+  );
+
+  ipcMain.handle(
+    'context-menu:show',
+    async (_event, items: NativeContextMenuItemPayload[]) => {
+      if (!mainWindow || mainWindow.isDestroyed()) return null;
+
+      return new Promise<string | null>((resolve) => {
+        let settled = false;
+        const finish = (id: string | null) => {
+          if (settled) return;
+          settled = true;
+          resolve(id);
+        };
+
+        const template: MenuItemConstructorOptions[] = items.map((item) => {
+          if (item.type === 'separator') {
+            return { type: 'separator' };
+          }
+          return {
+            type: item.type === 'checkbox' ? 'checkbox' : 'normal',
+            label: item.label || '',
+            accelerator: item.accelerator,
+            registerAccelerator: false,
+            checked: item.type === 'checkbox' ? Boolean(item.checked) : undefined,
+            enabled: item.enabled !== false,
+            click: () => {
+              finish(item.id ?? null);
+            }
+          };
+        });
+
+        const menu = Menu.buildFromTemplate(template);
+        menu.popup({
+          window: mainWindow!,
+          callback: () => {
+            // macOS/Windows 上菜单关闭回调可能先于 click 触发，略微延迟确保 click 优先
+            setTimeout(() => finish(null), 50);
+          }
+        });
+      });
+    }
+  );
 }
 
 app.whenReady().then(() => {

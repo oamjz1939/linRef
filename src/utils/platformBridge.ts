@@ -1,3 +1,5 @@
+import type { NativeContextMenuItem } from '../electron.d';
+
 /**
  * Cross-platform bridge wrapping Electron IPC with browser fallbacks.
  */
@@ -222,6 +224,49 @@ export async function openProjectFile(
   });
 }
 
+/**
+ * Save a PNG byte array to disk via Electron save dialog or trigger browser download.
+ */
+export async function savePngFile(
+  data: Uint8Array,
+  defaultName = 'linref-export.png'
+): Promise<{ saved: boolean; filePath?: string; error?: string }> {
+  if (window.electronAPI && typeof window.electronAPI.exportCanvasPng === 'function') {
+    return window.electronAPI.exportCanvasPng({ data, defaultName });
+  }
+
+  try {
+    const fileName = defaultName.toLowerCase().endsWith('.png')
+      ? defaultName
+      : `${defaultName}.png`;
+    const blob = new Blob([data as unknown as BlobPart], { type: 'image/png' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    return { saved: true, filePath: fileName };
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : String(err);
+    return { saved: false, error: errorMsg };
+  }
+}
+
+/**
+ * Show a native OS context menu in Electron. Returns selected item id or null.
+ */
+export async function showNativeContextMenu(
+  items: NativeContextMenuItem[]
+): Promise<string | null> {
+  if (window.electronAPI && typeof window.electronAPI.showContextMenu === 'function') {
+    return window.electronAPI.showContextMenu(items);
+  }
+  return null;
+}
+
 export const platformBridge = {
   isElectron,
   getPathForFile,
@@ -237,5 +282,7 @@ export const platformBridge = {
   readImageFromClipboard,
   saveProjectFile,
   openProjectFile,
+  savePngFile,
+  showNativeContextMenu,
   blobToDataUrl
 };

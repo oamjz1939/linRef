@@ -1,5 +1,14 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 
+export interface NativeContextMenuItem {
+  type?: 'normal' | 'separator' | 'checkbox';
+  id?: string;
+  label?: string;
+  accelerator?: string;
+  checked?: boolean;
+  enabled?: boolean;
+}
+
 export interface ElectronAPI {
   setAlwaysOnTop: (flag: boolean) => Promise<boolean>;
   getAlwaysOnTop: () => Promise<boolean>;
@@ -15,6 +24,11 @@ export interface ElectronAPI {
   openProject: (
     filePath?: string
   ) => Promise<{ canceled: boolean; filePath?: string; data?: Uint8Array; error?: string }>;
+  exportCanvasPng: (payload: {
+    data: Uint8Array;
+    defaultName?: string;
+  }) => Promise<{ saved: boolean; filePath?: string; error?: string }>;
+  showContextMenu: (items: NativeContextMenuItem[]) => Promise<string | null>;
   setDocumentDirty: (dirty: boolean) => Promise<boolean>;
   forceCloseWindow: () => Promise<void>;
   onRequestSaveAndClose: (callback: () => void) => () => void;
@@ -32,6 +46,10 @@ const api: ElectronAPI = {
   saveProject: (payload: { data: Uint8Array; filePath?: string }) =>
     ipcRenderer.invoke('project:save', payload),
   openProject: (filePath?: string) => ipcRenderer.invoke('project:open', filePath),
+  exportCanvasPng: (payload: { data: Uint8Array; defaultName?: string }) =>
+    ipcRenderer.invoke('canvas:export-png', payload),
+  showContextMenu: (items: NativeContextMenuItem[]) =>
+    ipcRenderer.invoke('context-menu:show', items),
   setDocumentDirty: (dirty: boolean) => ipcRenderer.invoke('window:set-dirty', dirty),
   forceCloseWindow: () => ipcRenderer.invoke('window:force-close'),
   onRequestSaveAndClose: (callback: () => void) => {

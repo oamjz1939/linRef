@@ -24,6 +24,8 @@ import {
   getExtensionFromMimeType
 } from '../projectArchive';
 import { getPathForFile, platformBridge } from '../platformBridge';
+import { computeExportLayout } from '../canvasExporter';
+import { buildNativeContextMenuItems } from '../../components/ContextMenu';
 import {
   CanvasNode,
   DEFAULT_COLOR_ADJUSTMENTS,
@@ -511,5 +513,146 @@ describe('projectArchive (.lref roundtrip)', () => {
     } else {
       delete (globalThis as any).window;
     }
+  });
+});
+
+describe('canvasExporter & native context menu', () => {
+  it('computeExportLayout returns null for empty canvas', () => {
+    expect(computeExportLayout([])).toBeNull();
+  });
+
+  it('computeExportLayout preserves original cropped image pixel density', () => {
+    const imgNode: ImageCanvasNode = {
+      id: 'img_hi_res',
+      type: 'image',
+      name: 'photo.png',
+      src: 'data:image/png;base64,AAAA',
+      naturalWidth: 2000,
+      naturalHeight: 1000,
+      x: 100,
+      y: 50,
+      width: 400,
+      height: 200,
+      zIndex: 1,
+      rotation: 0,
+      flipX: false,
+      crop: { ...DEFAULT_CROP },
+      adjustments: { ...DEFAULT_COLOR_ADJUSTMENTS }
+    };
+
+    const layout = computeExportLayout([imgNode], { padding: 20 });
+    expect(layout).not.toBeNull();
+    expect(layout!.worldX).toBe(80);
+    expect(layout!.worldY).toBe(30);
+    expect(layout!.worldWidth).toBe(440);
+    expect(layout!.worldHeight).toBe(240);
+    // 2000 / 400 = 5x density
+    expect(layout!.scale).toBeCloseTo(5, 5);
+    expect(layout!.outputWidth).toBe(2200);
+    expect(layout!.outputHeight).toBe(1200);
+    expect(layout!.clamped).toBe(false);
+  });
+
+  it('computeExportLayout accounts for rotation and crop when calculating density', () => {
+    const imgNode: ImageCanvasNode = {
+      id: 'img_cropped',
+      type: 'image',
+      name: 'cropped.png',
+      src: 'data:image/png;base64,AAAA',
+      naturalWidth: 1000,
+      naturalHeight: 2000,
+      x: 0,
+      y: 0,
+      width: 250,
+      height: 250,
+      zIndex: 1,
+      rotation: 90,
+      flipX: false,
+      // After 90 deg rotation, oriented is 2000x1000; 0.5x0.5 crop -> 1000x500
+      crop: { x: 0.25, y: 0.25, width: 0.5, height: 0.5 },
+      adjustments: { ...DEFAULT_COLOR_ADJUSTMENTS }
+    };
+
+    const layout = computeExportLayout([imgNode], { padding: 0 });
+    expect(layout).not.toBeNull();
+    // max(1000/250, 500/250) = 4
+    expect(layout!.scale).toBeCloseTo(4, 5);
+    expect(layout!.outputWidth).toBe(1000);
+    expect(layout!.outputHeight).toBe(1000);
+    expect(layout!.clamped).toBe(false);
+  });
+
+  it('computeExportLayout clamps oversized canvases to safe maximum dimensions', () => {
+    const imgNode: ImageCanvasNode = {
+      id: 'img_huge',
+      type: 'image',
+      name: 'huge.png',
+      src: 'data:image/png;base64,AAAA',
+      naturalWidth: 10000,
+      naturalHeight: 5000,
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 50,
+      zIndex: 1,
+      rotation: 0,
+      flipX: false,
+      crop: { ...DEFAULT_CROP },
+      adjustments: { ...DEFAULT_COLOR_ADJUSTMENTS }
+    };
+    const farText: CanvasNode = {
+      id: 'txt_far',
+      type: 'text',
+      text: 'far away',
+      x: 1000,
+      y: 0,
+      width: 200,
+      height: 100,
+      fontSize: 16,
+      color: '#fff',
+      backgroundColor: '#000',
+      zIndex: 2
+    };
+
+    const layout = computeExportLayout([imgNode, farText], {
+      padding: 0,
+      maxSide: 8000,
+      maxPixels: 50_000_000
+    });
+    expect(layout).not.toBeNull();
+    expect(layout!.clamped).toBe(true);
+    expect(layout!.outputWidth).toBeLessThanOrEqual(8000);
+    expect(layout!.outputHeight).toBeLessThanOrEqual(8000);
+    expect(layout!.outputWidth * layout!.outputHeight).toBeLessThanOrEqual(50_000_000);
+  });
+
+  it('buildNativeContextMenuItems includes export PNG entry on blank canvas and respects enabled state', () => {
+    const emptyCanvasMenu = buildNativeContextMenuItems({
+      targetNode: null,
+      canvasLocked: false,
+      alwaysOnTop: false,
+      canUndo: false,
+      canRedo: false,
+      noteFontSize: 16,
+      canExportPng: false
+    });
+    const exportItemDisabled = emptyCanvasMenu.find((item) => item.id === 'export-png');
+    expect(exportItemDisabled).toBeDefined();
+    expect(exportItemDisabled?.accelerator).toBe('CmdOrCtrl+E');
+    expect(exportItemDisabled?.enabled).toBe(false);
+
+    const populatedCanvasMenu = buildNativeContextMenuItems({
+      targetNode: null,
+      canvasLocked: true,
+      alwaysOnTop: true,
+      canUndo: true,
+      canRedo: false,
+      noteFontSize: 18,
+      canExportPng: true
+    });
+    const exportItemEnabled = populatedCanvasMenu.find((item) => item.id === 'export-png');
+    expect(exportItemEnabled?.enabled).toBe(true);
+    expect(typeof platformBridge.savePngFile).toBe('function');
+    expect(typeof platformBridge.showNativeContextMenu).toBe('function');
   });
 });
