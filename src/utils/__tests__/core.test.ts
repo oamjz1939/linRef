@@ -24,7 +24,7 @@ import {
   getExtensionFromMimeType
 } from '../projectArchive';
 import { getPathForFile, platformBridge } from '../platformBridge';
-import { computeExportLayout } from '../canvasExporter';
+import { computeExportLayout, formatExportPngFilename } from '../canvasExporter';
 import { buildNativeContextMenuItems } from '../../components/ContextMenu';
 import {
   CanvasNode,
@@ -540,17 +540,22 @@ describe('canvasExporter & native context menu', () => {
       adjustments: { ...DEFAULT_COLOR_ADJUSTMENTS }
     };
 
-    const layout = computeExportLayout([imgNode], { padding: 20 });
+    const layout = computeExportLayout([imgNode]);
     expect(layout).not.toBeNull();
-    expect(layout!.worldX).toBe(80);
-    expect(layout!.worldY).toBe(30);
-    expect(layout!.worldWidth).toBe(440);
-    expect(layout!.worldHeight).toBe(240);
+    expect(layout!.worldX).toBe(100);
+    expect(layout!.worldY).toBe(50);
+    expect(layout!.worldWidth).toBe(400);
+    expect(layout!.worldHeight).toBe(200);
     // 2000 / 400 = 5x density
     expect(layout!.scale).toBeCloseTo(5, 5);
-    expect(layout!.outputWidth).toBe(2200);
-    expect(layout!.outputHeight).toBe(1200);
+    expect(layout!.outputWidth).toBe(2000);
+    expect(layout!.outputHeight).toBe(1000);
     expect(layout!.clamped).toBe(false);
+  });
+
+  it('formatExportPngFilename formats exact local timestamp as filename', () => {
+    const sampleDate = new Date(2026, 11, 12, 9, 5, 3);
+    expect(formatExportPngFilename(sampleDate)).toBe('2026-12-12_09-05-03.png');
   });
 
   it('computeExportLayout accounts for rotation and crop when calculating density', () => {

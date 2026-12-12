@@ -8,7 +8,7 @@ import { CropOverlay } from './components/CropOverlay';
 import { CanvasNode, ImageCanvasNode, Point } from './types';
 import { renderProcessedImage } from './utils/imageProcessor';
 import { exportProjectToLref, importProjectFromLref } from './utils/projectArchive';
-import { exportCanvasToPngBytes } from './utils/canvasExporter';
+import { exportCanvasToPngBytes, formatExportPngFilename } from './utils/canvasExporter';
 import {
   blobToDataUrl,
   copyImageToClipboard,
@@ -414,13 +414,8 @@ export const App: React.FC = () => {
     try {
       showToast('正在渲染导出 PNG...');
       const exported = await exportCanvasToPngBytes(nodes);
-      const baseName = currentProjectPath
-        ? currentProjectPath
-            .split(/[\\/]/)
-            .pop()
-            ?.replace(/\.lref$/i, '') || 'linref-export'
-        : 'linref-export';
-      const res = await savePngFile(exported.bytes, `${baseName}.png`);
+      const defaultFileName = formatExportPngFilename();
+      const res = await savePngFile(exported.bytes, defaultFileName);
       if (res.saved) {
         if (exported.clamped) {
           showToast(`画布尺寸极大，已按最大安全分辨率导出 (${exported.width}×${exported.height})`);
@@ -435,7 +430,7 @@ export const App: React.FC = () => {
       const msg = err instanceof Error ? err.message : String(err);
       showToast(`导出 PNG 失败: ${msg}`);
     }
-  }, [nodes, currentProjectPath, showToast]);
+  }, [nodes, showToast]);
 
   // Open context menu (native OS menu in Electron, HTML fallback in browser)
   const handleOpenContextMenu = useCallback(
