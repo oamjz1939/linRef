@@ -62,6 +62,26 @@ export async function forceCloseWindow(): Promise<void> {
   }
 }
 
+export async function cancelCloseWindow(): Promise<void> {
+  if (window.electronAPI && typeof window.electronAPI.cancelCloseWindow === 'function') {
+    await window.electronAPI.cancelCloseWindow();
+  }
+}
+
+export async function confirmUnsavedChanges(options?: {
+  title?: string;
+  message?: string;
+  detail?: string;
+}): Promise<'save' | 'discard' | 'cancel'> {
+  if (window.electronAPI && typeof window.electronAPI.confirmUnsavedChanges === 'function') {
+    return window.electronAPI.confirmUnsavedChanges(options);
+  }
+  const msg =
+    options?.message ||
+    '当前工程有未保存的更改，继续打开新工程将丢失这些修改。是否继续？';
+  return window.confirm(msg) ? 'discard' : 'cancel';
+}
+
 export async function setDocumentDirty(dirty: boolean): Promise<boolean> {
   if (window.electronAPI) {
     return window.electronAPI.setDocumentDirty(dirty);
@@ -297,6 +317,8 @@ export const platformBridge = {
   toggleMaximizeWindow,
   closeWindow,
   forceCloseWindow,
+  cancelCloseWindow,
+  confirmUnsavedChanges,
   setDocumentDirty,
   onRequestSaveAndClose,
   consumePendingOpenFile,

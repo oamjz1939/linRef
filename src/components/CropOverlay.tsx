@@ -5,6 +5,7 @@ import {
   ViewportState,
   DEFAULT_CROP
 } from '../types';
+import { MIN_CROP_SIZE, computeUncroppedWorldBox } from '../utils/imageProcessor';
 import { Check, RotateCcw, X, Crop } from 'lucide-react';
 
 export interface CropOverlayProps {
@@ -85,11 +86,12 @@ export const CropOverlay: React.FC<CropOverlayProps> = ({
   };
 
   // Compute full uncropped image bounding box in world coordinates based on node's current cropped box
-  const prevCrop = node.crop || DEFAULT_CROP;
-  const fullWorldWidth = node.width / Math.max(0.05, prevCrop.width);
-  const fullWorldHeight = node.height / Math.max(0.05, prevCrop.height);
-  const fullWorldX = node.x - prevCrop.x * fullWorldWidth;
-  const fullWorldY = node.y - prevCrop.y * fullWorldHeight;
+  const {
+    x: fullWorldX,
+    y: fullWorldY,
+    width: fullWorldWidth,
+    height: fullWorldHeight
+  } = computeUncroppedWorldBox(node);
 
   const screenWidth = fullWorldWidth * viewport.scale;
   const screenHeight = fullWorldHeight * viewport.scale;
@@ -142,7 +144,7 @@ export const CropOverlay: React.FC<CropOverlayProps> = ({
     const dx = viewport.flipHorizontal ? -rawDx : rawDx;
     const dy = (e.clientY - st.startClientY) / Math.max(1, screenHeight);
 
-    const minSize = 0.05;
+    const minSize = MIN_CROP_SIZE;
     let { x, y, width, height } = st.startCrop;
     const right = x + width;
     const bottom = y + height;

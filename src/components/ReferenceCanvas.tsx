@@ -20,6 +20,7 @@ import {
   ViewportState
 } from '../types';
 import {
+  computeUncroppedWorldBox,
   renderOrientedUncroppedImage,
   renderProcessedImage
 } from '../utils/imageProcessor';
@@ -120,6 +121,8 @@ const ImageNodeItem: React.FC<ImageNodeItemProps> = React.memo(
     onNodeTransformEnd
   }) => {
     const [htmlImg, setHtmlImg] = useState<HTMLImageElement | null>(null);
+    const offscreenCanvasRef = useRef<HTMLCanvasElement | null>(null);
+    const konvaImageRef = useRef<Konva.Image | null>(null);
 
     useEffect(() => {
       let cancelled = false;
@@ -138,17 +141,28 @@ const ImageNodeItem: React.FC<ImageNodeItemProps> = React.memo(
 
     const renderedCanvas = useMemo(() => {
       if (!htmlImg) return null;
-      if (isCropping) {
-        return renderOrientedUncroppedImage(htmlImg, node);
+      if (!offscreenCanvasRef.current) {
+        offscreenCanvasRef.current = document.createElement('canvas');
       }
-      return renderProcessedImage(htmlImg, node);
+      if (isCropping) {
+        return renderOrientedUncroppedImage(htmlImg, node, offscreenCanvasRef.current);
+      }
+      return renderProcessedImage(htmlImg, node, offscreenCanvasRef.current);
     }, [htmlImg, isCropping, node.rotation, node.flipX, node.crop, node.adjustments]);
 
-    const prevCrop = node.crop || DEFAULT_CROP;
-    const fullWorldWidth = node.width / Math.max(0.05, prevCrop.width);
-    const fullWorldHeight = node.height / Math.max(0.05, prevCrop.height);
-    const fullWorldX = node.x - prevCrop.x * fullWorldWidth;
-    const fullWorldY = node.y - prevCrop.y * fullWorldHeight;
+    // 复用同一离屏画布实例时，引用不变，需主动通知 Konva 图层重绘
+    useEffect(() => {
+      if (renderedCanvas) {
+        konvaImageRef.current?.getLayer()?.batchDraw();
+      }
+    }, [renderedCanvas, htmlImg, isCropping, node.rotation, node.flipX, node.crop, node.adjustments]);
+
+    const {
+      x: fullWorldX,
+      y: fullWorldY,
+      width: fullWorldWidth,
+      height: fullWorldHeight
+    } = computeUncroppedWorldBox(node);
 
     const drawX = isCropping ? fullWorldX : node.x;
     const drawY = isCropping ? fullWorldY : node.y;
@@ -176,6 +190,7 @@ const ImageNodeItem: React.FC<ImageNodeItemProps> = React.memo(
       >
         {renderedCanvas && (
           <KonvaImage
+            ref={konvaImageRef}
             image={renderedCanvas}
             x={0}
             y={0}

@@ -29,6 +29,12 @@ export interface ElectronAPI {
   showContextMenu: (items: NativeContextMenuItem[]) => Promise<string | null>;
   setDocumentDirty: (dirty: boolean) => Promise<boolean>;
   forceCloseWindow: () => Promise<void>;
+  cancelCloseWindow: () => Promise<void>;
+  confirmUnsavedChanges: (options?: {
+    title?: string;
+    message?: string;
+    detail?: string;
+  }) => Promise<'save' | 'discard' | 'cancel'>;
   onRequestSaveAndClose: (callback: () => void) => () => void;
   consumePendingOpenFile: () => Promise<string | null>;
   onOpenProjectFile: (callback: (filePath: string) => void) => () => void;

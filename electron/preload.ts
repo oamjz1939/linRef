@@ -31,6 +31,12 @@ export interface ElectronAPI {
   showContextMenu: (items: NativeContextMenuItem[]) => Promise<string | null>;
   setDocumentDirty: (dirty: boolean) => Promise<boolean>;
   forceCloseWindow: () => Promise<void>;
+  cancelCloseWindow: () => Promise<void>;
+  confirmUnsavedChanges: (options?: {
+    title?: string;
+    message?: string;
+    detail?: string;
+  }) => Promise<'save' | 'discard' | 'cancel'>;
   onRequestSaveAndClose: (callback: () => void) => () => void;
   consumePendingOpenFile: () => Promise<string | null>;
   onOpenProjectFile: (callback: (filePath: string) => void) => () => void;
@@ -55,6 +61,9 @@ const api: ElectronAPI = {
     ipcRenderer.invoke('context-menu:show', items),
   setDocumentDirty: (dirty: boolean) => ipcRenderer.invoke('window:set-dirty', dirty),
   forceCloseWindow: () => ipcRenderer.invoke('window:force-close'),
+  cancelCloseWindow: () => ipcRenderer.invoke('window:cancel-close'),
+  confirmUnsavedChanges: (options?: { title?: string; message?: string; detail?: string }) =>
+    ipcRenderer.invoke('dialog:confirm-unsaved-changes', options),
   onRequestSaveAndClose: (callback: () => void) => {
     const handler = () => callback();
     ipcRenderer.on('app:request-save-and-close', handler);

@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import JSZip from 'jszip';
 import {
+  MIN_CROP_SIZE,
   buildCurveLUT,
   buildCombinedLUT,
   buildMonotoneCubicSpline,
+  computeUncroppedWorldBox,
   evaluateMonotoneCubicSpline,
   drawOrientedBaseCanvas,
   renderProcessedImage,
@@ -20,6 +22,7 @@ import {
 } from '../layoutAndSnap';
 import {
   exportProjectToLref,
+  exportProjectToLrefWithReport,
   importProjectFromLref,
   imageSourceToBytes,
   getExtensionFromMimeType
@@ -181,6 +184,20 @@ describe('imageProcessor', () => {
     expect(processed).toBe(mockCanvas);
     expect(mockCanvas.width).toBe(100);
     expect(mockCanvas.height).toBe(50);
+  });
+
+  it('computeUncroppedWorldBox clamps tiny crop dimensions consistently with MIN_CROP_SIZE', () => {
+    const box = computeUncroppedWorldBox({
+      x: 100,
+      y: 200,
+      width: 50,
+      height: 40,
+      crop: { x: 0.2, y: 0.25, width: 0.01, height: 0.02 }
+    });
+    expect(box.width).toBeCloseTo(50 / MIN_CROP_SIZE, 5);
+    expect(box.height).toBeCloseTo(40 / MIN_CROP_SIZE, 5);
+    expect(box.x).toBeCloseTo(100 - 0.2 * box.width, 5);
+    expect(box.y).toBeCloseTo(200 - 0.25 * box.height, 5);
   });
 });
 
@@ -479,6 +496,12 @@ describe('projectArchive (.lref roundtrip)', () => {
     ];
 
     const vp: ViewportState = { x: 0, y: 0, scale: 1, flipHorizontal: false };
+    const report = await exportProjectToLrefWithReport(nodesWithBroken, vp, false);
+    expect(report.bytes.byteLength).toBeGreaterThan(50);
+    expect(report.skippedNodes).toHaveLength(1);
+    expect(report.skippedNodes[0].id).toBe('broken_img');
+    expect(report.skippedNodes[0].name).toBe('corrupted.png');
+
     const bytes = await exportProjectToLref(nodesWithBroken, vp, false);
     expect(bytes.byteLength).toBeGreaterThan(50);
 
@@ -486,6 +509,54 @@ describe('projectArchive (.lref roundtrip)', () => {
     // The valid image and text note should be restored, while the corrupted image is safely omitted
     expect(restored.nodes).toHaveLength(2);
     expect(restored.nodes.map((n) => n.id)).toEqual(['valid_img', 'note_1']);
+    expect(restored.skippedNodes).toHaveLength(0);
+  });
+
+  it('importProjectFromLref validates malformed metadata and reports missing image assets', async () => {
+    const invalidZip = new JSZip();
+    invalidZip.file('meta.json', JSON.stringify({ version: '1.5.7' }));
+    const invalidBytes = await invalidZip.generateAsync({ type: 'uint8array' });
+    await expect(importProjectFromLref(invalidBytes)).rejects.toThrow('missing nodes array');
+
+    const partialZip = new JSZip();
+    partialZip.file(
+      'meta.json',
+      JSON.stringify({
+        version: '1.5.7',
+        viewport: { x: Number.NaN, y: 20, scale: -5 },
+        nodes: [
+          {
+            id: 'missing_img',
+            type: 'image',
+            name: 'missing.png',
+            assetPath: 'images/not_found.png'
+          },
+          {
+            id: 'txt_ok',
+            type: 'text',
+            text: 'hello',
+            x: 'bad',
+            y: 10,
+            width: -10,
+            height: 80
+          }
+        ]
+      })
+    );
+    const partialBytes = await partialZip.generateAsync({ type: 'uint8array' });
+    const restored = await importProjectFromLref(partialBytes);
+    expect(restored.skippedNodes).toHaveLength(1);
+    expect(restored.skippedNodes[0].id).toBe('missing_img');
+    expect(restored.viewport).toEqual({ x: 0, y: 20, scale: 0.05, flipHorizontal: false });
+    expect(restored.nodes).toHaveLength(1);
+    expect(restored.nodes[0]).toMatchObject({
+      id: 'txt_ok',
+      type: 'text',
+      x: 0,
+      y: 10,
+      width: 220,
+      height: 80
+    });
   });
 
   it('exportProjectToLref stores image binary with STORE compression', async () => {
@@ -704,7 +775,39 @@ describe('canvasExporter & native context menu', () => {
     });
     const exportItemEnabled = populatedCanvasMenu.find((item) => item.id === 'export-png');
     expect(exportItemEnabled?.enabled).toBe(true);
+    expect(populatedCanvasMenu.find((item) => item.id === 'pack-grid')?.enabled).toBe(false);
+    expect(populatedCanvasMenu.find((item) => item.id === 'paste-image')?.enabled).toBe(false);
     expect(typeof platformBridge.savePngFile).toBe('function');
     expect(typeof platformBridge.showNativeContextMenu).toBe('function');
+
+    const lockedImageMenu = buildNativeContextMenuItems({
+      targetNode: {
+        id: 'img_1',
+        type: 'image',
+        name: 'a.png',
+        src: '',
+        naturalWidth: 100,
+        naturalHeight: 100,
+        x: 0,
+        y: 0,
+        width: 100,
+        height: 100,
+        zIndex: 1,
+        rotation: 0,
+        flipX: false,
+        crop: DEFAULT_CROP,
+        adjustments: DEFAULT_COLOR_ADJUSTMENTS
+      },
+      canvasLocked: true,
+      alwaysOnTop: true,
+      canUndo: false,
+      canRedo: false,
+      noteFontSize: 16,
+      canExportPng: true
+    });
+    expect(lockedImageMenu.find((item) => item.id === 'start-crop')?.enabled).toBe(false);
+    expect(lockedImageMenu.find((item) => item.id === 'open-color-curve')?.enabled).toBe(false);
+    expect(lockedImageMenu.find((item) => item.id === 'delete-image')?.enabled).toBe(false);
+    expect(lockedImageMenu.find((item) => item.id === 'copy-image')?.enabled).not.toBe(false);
   });
 });

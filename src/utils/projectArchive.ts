@@ -1,12 +1,109 @@
 import JSZip from 'jszip';
 import {
   CanvasNode,
+  ColorAdjustments,
+  CurvePoint,
   DEFAULT_COLOR_ADJUSTMENTS,
   DEFAULT_CROP,
   ImageCanvasNode,
+  NormalizedCrop,
   ProjectFileMeta,
+  TextCanvasNode,
   ViewportState
 } from '../types';
+import { MIN_CROP_SIZE } from './imageProcessor';
+
+export interface SkippedProjectNode {
+  id: string;
+  name: string;
+  reason: string;
+}
+
+function toFiniteNumber(val: unknown, fallback: number): number {
+  return typeof val === 'number' && Number.isFinite(val) ? val : fallback;
+}
+
+function toMinNumber(val: unknown, min: number, fallback: number): number {
+  const num = toFiniteNumber(val, fallback);
+  return num >= min ? num : fallback;
+}
+
+function sanitizeRotation(val: unknown): 0 | 90 | 180 | 270 {
+  if (val === 0 || val === 90 || val === 180 || val === 270) {
+    return val;
+  }
+  return 0;
+}
+
+function sanitizeCrop(raw: unknown): NormalizedCrop {
+  if (!raw || typeof raw !== 'object') {
+    return { ...DEFAULT_CROP };
+  }
+  const obj = raw as Record<string, unknown>;
+  const x = Math.max(0, Math.min(1 - MIN_CROP_SIZE, toFiniteNumber(obj.x, 0)));
+  const y = Math.max(0, Math.min(1 - MIN_CROP_SIZE, toFiniteNumber(obj.y, 0)));
+  const width = Math.max(MIN_CROP_SIZE, Math.min(1 - x, toFiniteNumber(obj.width, 1)));
+  const height = Math.max(MIN_CROP_SIZE, Math.min(1 - y, toFiniteNumber(obj.height, 1)));
+  return { x, y, width, height };
+}
+
+function sanitizeCurvePoints(raw: unknown): CurvePoint[] {
+  if (!Array.isArray(raw)) {
+    return DEFAULT_COLOR_ADJUSTMENTS.curvePoints.map((p) => ({ ...p }));
+  }
+  const valid: CurvePoint[] = [];
+  for (const pt of raw) {
+    if (pt && typeof pt === 'object') {
+      const p = pt as Record<string, unknown>;
+      if (typeof p.x === 'number' && Number.isFinite(p.x) && typeof p.y === 'number' && Number.isFinite(p.y)) {
+        valid.push({
+          x: Math.max(0, Math.min(255, Math.round(p.x))),
+          y: Math.max(0, Math.min(255, Math.round(p.y)))
+        });
+      }
+    }
+  }
+  return valid.length >= 2
+    ? valid
+    : DEFAULT_COLOR_ADJUSTMENTS.curvePoints.map((p) => ({ ...p }));
+}
+
+function sanitizeAdjustments(raw: unknown): ColorAdjustments {
+  if (!raw || typeof raw !== 'object') {
+    return {
+      ...DEFAULT_COLOR_ADJUSTMENTS,
+      curvePoints: DEFAULT_COLOR_ADJUSTMENTS.curvePoints.map((p) => ({ ...p }))
+    };
+  }
+  const obj = raw as Record<string, unknown>;
+  return {
+    grayscale: Boolean(obj.grayscale),
+    brightness: toFiniteNumber(obj.brightness, DEFAULT_COLOR_ADJUSTMENTS.brightness),
+    contrast: toFiniteNumber(obj.contrast, DEFAULT_COLOR_ADJUSTMENTS.contrast),
+    levelsBlack: toFiniteNumber(obj.levelsBlack, DEFAULT_COLOR_ADJUSTMENTS.levelsBlack),
+    levelsWhite: toFiniteNumber(obj.levelsWhite, DEFAULT_COLOR_ADJUSTMENTS.levelsWhite),
+    levelsGamma: toMinNumber(obj.levelsGamma, 0.2, DEFAULT_COLOR_ADJUSTMENTS.levelsGamma),
+    curvePoints: sanitizeCurvePoints(obj.curvePoints),
+    terminatorMode: Boolean(obj.terminatorMode),
+    terminatorThreshold: toFiniteNumber(
+      obj.terminatorThreshold,
+      DEFAULT_COLOR_ADJUSTMENTS.terminatorThreshold
+    )
+  };
+}
+
+function sanitizeViewport(raw: unknown): ViewportState {
+  if (!raw || typeof raw !== 'object') {
+    return { x: 0, y: 0, scale: 1, flipHorizontal: false };
+  }
+  const obj = raw as Record<string, unknown>;
+  return {
+    x: toFiniteNumber(obj.x, 0),
+    y: toFiniteNumber(obj.y, 0),
+    scale: Math.max(0.05, Math.min(10, toFiniteNumber(obj.scale, 1))),
+    flipHorizontal: Boolean(obj.flipHorizontal)
+  };
+}
 
 export function getExtensionFromMimeType(mimeType: string): string {
   const cleanMime = mimeType.split(';')[0].trim().toLowerCase();
@@ -102,18 +199,20 @@ export function bytesToDataUrl(bytes: Uint8Array, mimeType: string): string {
 }
 
 /**
- * Serialize the entire project (nodes, images, adjustments, viewport, lock state) into a .lref ZIP archive.
+ * Serialize the entire project (nodes, images, adjustments, viewport, lock state) into a .lref ZIP archive,
+ * returning both the binary payload and any skipped image nodes.
  */
-export async function exportProjectToLref(
+export async function exportProjectToLrefWithReport(
   nodes: CanvasNode[],
   viewport: ViewportState,
   canvasLocked: boolean,
   noteFontSize?: number
-): Promise<Uint8Array> {
+): Promise<{ bytes: Uint8Array; skippedNodes: SkippedProjectNode[] }> {
   const zip = new JSZip();
   const imagesFolder = zip.folder('images');
 
   const metaNodes: ProjectFileMeta['nodes'] = [];
+  const skippedNodes: SkippedProjectNode[] = [];
 
   for (const node of nodes) {
     if (node.type === 'image') {
@@ -131,7 +230,13 @@ export async function exportProjectToLref(
           mimeType
         });
       } catch (err) {
+        const reason = err instanceof Error ? err.message : String(err);
         console.warn(`[projectArchive] 导出图片节点 ${node.id} 失败，已跳过该图片:`, err);
+        skippedNodes.push({
+          id: node.id,
+          name: node.name || node.id,
+          reason
+        });
       }
     } else {
       metaNodes.push({ ...node });
@@ -153,9 +258,28 @@ export async function exportProjectToLref(
     compression: 'DEFLATE',
     compressionOptions: { level: 6 }
   });
-  return await zip.generateAsync({
+  const bytes = await zip.generateAsync({
     type: 'uint8array'
   });
+  return { bytes, skippedNodes };
+}
+
+/**
+ * Serialize the entire project (nodes, images, adjustments, viewport, lock state) into a .lref ZIP archive.
+ */
+export async function exportProjectToLref(
+  nodes: CanvasNode[],
+  viewport: ViewportState,
+  canvasLocked: boolean,
+  noteFontSize?: number
+): Promise<Uint8Array> {
+  const { bytes } = await exportProjectToLrefWithReport(
+    nodes,
+    viewport,
+    canvasLocked,
+    noteFontSize
+  );
+  return bytes;
 }
 
 /**
@@ -168,6 +292,7 @@ export async function importProjectFromLref(
   viewport: ViewportState;
   canvasLocked: boolean;
   noteFontSize?: number;
+  skippedNodes: SkippedProjectNode[];
 }> {
   const zip = await JSZip.loadAsync(data);
   const metaFile = zip.file('meta.json');
@@ -176,47 +301,120 @@ export async function importProjectFromLref(
   }
 
   const metaText = await metaFile.async('string');
-  const meta = JSON.parse(metaText) as ProjectFileMeta;
+  let parsedMeta: unknown;
+  try {
+    parsedMeta = JSON.parse(metaText);
+  } catch {
+    throw new Error('Invalid .lref file: corrupted meta.json');
+  }
+
+  if (!parsedMeta || typeof parsedMeta !== 'object') {
+    throw new Error('Invalid .lref file: meta.json must be an object');
+  }
+
+  const metaRecord = parsedMeta as Record<string, unknown>;
+  if (!Array.isArray(metaRecord.nodes)) {
+    throw new Error('Invalid .lref file: missing nodes array');
+  }
 
   const nodes: CanvasNode[] = [];
+  const skippedNodes: SkippedProjectNode[] = [];
 
-  for (const item of meta.nodes) {
+  for (let idx = 0; idx < metaRecord.nodes.length; idx++) {
+    const rawItem = metaRecord.nodes[idx];
+    if (!rawItem || typeof rawItem !== 'object') {
+      skippedNodes.push({
+        id: `node_${idx}`,
+        name: `节点 #${idx + 1}`,
+        reason: '节点数据结构无效'
+      });
+      continue;
+    }
+
+    const item = rawItem as Record<string, unknown>;
+    const id = typeof item.id === 'string' && item.id.trim() ? item.id : `node_${idx}`;
+
     if (item.type === 'image') {
-      if (!item.assetPath) {
+      const name = typeof item.name === 'string' && item.name.trim() ? item.name : id;
+      const assetPath = typeof item.assetPath === 'string' ? item.assetPath : '';
+      if (!assetPath) {
+        skippedNodes.push({ id, name, reason: '缺少图片资源路径' });
         continue;
       }
-      const imgFile = zip.file(item.assetPath);
+      const imgFile = zip.file(assetPath);
       if (!imgFile) {
+        skippedNodes.push({ id, name, reason: `未找到资源文件 ${assetPath}` });
         continue;
       }
-      const bytes = await imgFile.async('uint8array');
-      const src = bytesToDataUrl(bytes, item.mimeType || 'image/png');
 
-      const { assetPath: _ap, mimeType: _mt, ...rest } = item;
-      const imageNode: ImageCanvasNode = {
-        ...rest,
-        src,
-        rotation: rest.rotation ?? 0,
-        flipX: rest.flipX ?? false,
-        crop: rest.crop ?? { ...DEFAULT_CROP },
-        adjustments: {
-          ...DEFAULT_COLOR_ADJUSTMENTS,
-          ...(rest.adjustments || {}),
-          curvePoints: rest.adjustments?.curvePoints?.length
-            ? rest.adjustments.curvePoints.map((p) => ({ ...p }))
-            : DEFAULT_COLOR_ADJUSTMENTS.curvePoints.map((p) => ({ ...p }))
-        }
-      };
-      nodes.push(imageNode);
+      try {
+        const bytes = await imgFile.async('uint8array');
+        const mimeType =
+          typeof item.mimeType === 'string' && item.mimeType.trim()
+            ? item.mimeType
+            : 'image/png';
+        const src = bytesToDataUrl(bytes, mimeType);
+
+        const imageNode: ImageCanvasNode = {
+          id,
+          type: 'image',
+          name,
+          src,
+          naturalWidth: toMinNumber(item.naturalWidth, 1, 240),
+          naturalHeight: toMinNumber(item.naturalHeight, 1, 240),
+          x: toFiniteNumber(item.x, 0),
+          y: toFiniteNumber(item.y, 0),
+          width: toMinNumber(item.width, 20, 240),
+          height: toMinNumber(item.height, 20, 240),
+          zIndex: toFiniteNumber(item.zIndex, idx + 1),
+          rotation: sanitizeRotation(item.rotation),
+          flipX: Boolean(item.flipX),
+          crop: sanitizeCrop(item.crop),
+          adjustments: sanitizeAdjustments(item.adjustments)
+        };
+        nodes.push(imageNode);
+      } catch (err) {
+        skippedNodes.push({
+          id,
+          name,
+          reason: err instanceof Error ? err.message : String(err)
+        });
+      }
     } else if (item.type === 'text') {
-      nodes.push({ ...item });
+      const textNode: TextCanvasNode = {
+        id,
+        type: 'text',
+        text: typeof item.text === 'string' ? item.text : '',
+        x: toFiniteNumber(item.x, 0),
+        y: toFiniteNumber(item.y, 0),
+        width: toMinNumber(item.width, 20, 220),
+        height: toMinNumber(item.height, 20, 90),
+        fontSize: toMinNumber(item.fontSize, 10, 16),
+        color: typeof item.color === 'string' && item.color ? item.color : '#f3f4f6',
+        backgroundColor:
+          typeof item.backgroundColor === 'string' && item.backgroundColor
+            ? item.backgroundColor
+            : 'rgba(34, 30, 44, 0.90)',
+        zIndex: toFiniteNumber(item.zIndex, idx + 1)
+      };
+      nodes.push(textNode);
+    } else {
+      skippedNodes.push({
+        id,
+        name: id,
+        reason: `未知节点类型: ${String(item.type)}`
+      });
     }
   }
 
   return {
     nodes,
-    viewport: meta.viewport ?? { x: 0, y: 0, scale: 1, flipHorizontal: false },
-    canvasLocked: Boolean(meta.canvasLocked),
-    noteFontSize: typeof meta.noteFontSize === 'number' ? meta.noteFontSize : undefined
+    viewport: sanitizeViewport(metaRecord.viewport),
+    canvasLocked: Boolean(metaRecord.canvasLocked),
+    noteFontSize:
+      typeof metaRecord.noteFontSize === 'number' && Number.isFinite(metaRecord.noteFontSize)
+        ? metaRecord.noteFontSize
+        : undefined,
+    skippedNodes
   };
 }

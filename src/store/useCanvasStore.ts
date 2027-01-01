@@ -11,6 +11,8 @@ import {
   ViewportState
 } from '../types';
 import {
+  MIN_CROP_SIZE,
+  computeUncroppedWorldBox,
   getOrientedDimensions,
   transformCropFlipX,
   transformCropRotateCCW,
@@ -72,15 +74,26 @@ function cloneNodes(nodes: CanvasNode[]): CanvasNode[] {
   });
 }
 
+interface HistoryState {
+  past: CanvasNode[][];
+  present: CanvasNode[];
+  future: CanvasNode[][];
+  isDirty: boolean;
+}
+
 export function useCanvasStore() {
-  const [nodes, setNodes] = useState<CanvasNode[]>([]);
+  const [historyState, setHistoryState] = useState<HistoryState>({
+    past: [],
+    present: [],
+    future: [],
+    isDirty: false
+  });
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [croppingNodeId, setCroppingNodeId] = useState<string | null>(null);
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
   const [canvasLocked, setCanvasLocked] = useState<boolean>(false);
   const [alwaysOnTop, setAlwaysOnTop] = useState<boolean>(true);
   const [noteFontSize, setNoteFontSize] = useState<number>(() => readPersistedNoteFontSize());
-  const [isDirty, setIsDirty] = useState<boolean>(false);
   const [viewport, setViewport] = useState<ViewportState>({
     x: 0,
     y: 0,
@@ -88,53 +101,80 @@ export function useCanvasStore() {
     flipHorizontal: false
   });
 
-  const pastRef = useRef<CanvasNode[][]>([]);
-  const futureRef = useRef<CanvasNode[][]>([]);
-  const lastAdjustmentCommitTimeRef = useRef<number>(0);
-  const [, setHistoryTick] = useState(0);
+  const nodes = historyState.present;
+  const isDirty = historyState.isDirty;
 
-  const pushHistory = useCallback((snapshot: CanvasNode[]) => {
-    pastRef.current = [...pastRef.current.slice(-(MAX_HISTORY - 1)), cloneNodes(snapshot)];
-    futureRef.current = [];
-    setHistoryTick((t) => t + 1);
+  const lastColorAdjustmentCommitTimeRef = useRef<number>(0);
+  const lastTextCommitTimeRef = useRef<number>(0);
+
+  const setIsDirty = useCallback((value: boolean | ((prev: boolean) => boolean)) => {
+    setHistoryState((prev) => {
+      const nextDirty = typeof value === 'function' ? value(prev.isDirty) : value;
+      if (nextDirty === prev.isDirty) return prev;
+      return {
+        ...prev,
+        isDirty: nextDirty
+      };
+    });
   }, []);
+
+  const updatePresentOnly = useCallback(
+    (updater: (prev: CanvasNode[]) => CanvasNode[], markDirty = false) => {
+      setHistoryState((prev) => {
+        const nextPresent = updater(prev.present);
+        if (nextPresent === prev.present) return prev;
+        return {
+          ...prev,
+          present: nextPresent,
+          isDirty: markDirty ? true : prev.isDirty
+        };
+      });
+    },
+    []
+  );
 
   const commitWithHistory = useCallback(
     (updater: (prev: CanvasNode[]) => CanvasNode[]) => {
-      setNodes((prev) => {
-        const next = updater(prev);
-        if (next !== prev) {
-          pushHistory(prev);
-          setIsDirty(true);
-        }
-        return next;
+      setHistoryState((prev) => {
+        const nextPresent = updater(prev.present);
+        if (nextPresent === prev.present) return prev;
+        return {
+          past: [...prev.past.slice(-(MAX_HISTORY - 1)), cloneNodes(prev.present)],
+          present: nextPresent,
+          future: [],
+          isDirty: true
+        };
       });
     },
-    [pushHistory]
+    []
   );
 
   const undo = useCallback(() => {
-    if (canvasLocked || pastRef.current.length === 0) return;
-    setNodes((current) => {
-      const previous = pastRef.current[pastRef.current.length - 1];
-      pastRef.current = pastRef.current.slice(0, -1);
-      futureRef.current = [cloneNodes(current), ...futureRef.current];
-      setHistoryTick((t) => t + 1);
-      setIsDirty(true);
-      return cloneNodes(previous);
+    if (canvasLocked) return;
+    setHistoryState((prev) => {
+      if (prev.past.length === 0) return prev;
+      const previous = prev.past[prev.past.length - 1];
+      return {
+        past: prev.past.slice(0, -1),
+        present: cloneNodes(previous),
+        future: [cloneNodes(prev.present), ...prev.future],
+        isDirty: true
+      };
     });
     setCroppingNodeId(null);
   }, [canvasLocked]);
 
   const redo = useCallback(() => {
-    if (canvasLocked || futureRef.current.length === 0) return;
-    setNodes((current) => {
-      const next = futureRef.current[0];
-      futureRef.current = futureRef.current.slice(1);
-      pastRef.current = [...pastRef.current, cloneNodes(current)];
-      setHistoryTick((t) => t + 1);
-      setIsDirty(true);
-      return cloneNodes(next);
+    if (canvasLocked) return;
+    setHistoryState((prev) => {
+      if (prev.future.length === 0) return prev;
+      const next = prev.future[0];
+      return {
+        past: [...prev.past, cloneNodes(prev.present)],
+        present: cloneNodes(next),
+        future: prev.future.slice(1),
+        isDirty: true
+      };
     });
     setCroppingNodeId(null);
   }, [canvasLocked]);
@@ -151,15 +191,17 @@ export function useCanvasStore() {
     ) => {
       if (canvasLocked || items.length === 0) return;
 
-      const createdIds: string[] = [];
+      const timestamp = Date.now();
+      const createdIds = items.map(
+        (_, idx) => `img_${timestamp}_${Math.random().toString(36).slice(2, 8)}_${idx}`
+      );
       commitWithHistory((prev) => {
         const maxZ = prev.reduce((max, n) => Math.max(max, n.zIndex), 0);
         const cols = Math.ceil(Math.sqrt(items.length));
         const gap = 24;
 
         const newNodes: ImageCanvasNode[] = items.map((item, idx) => {
-          const id = `img_${Date.now()}_${Math.random().toString(36).slice(2, 8)}_${idx}`;
-          createdIds.push(id);
+          const id = createdIds[idx];
 
           const maxInitialDim = 420;
           const scale = Math.min(
@@ -262,7 +304,7 @@ export function useCanvasStore() {
       >
     ) => {
       if (canvasLocked) return;
-      setNodes((prev) =>
+      updatePresentOnly((prev) =>
         prev.map((node) => {
           const patch = updates.get(node.id);
           if (!patch) return node;
@@ -270,16 +312,20 @@ export function useCanvasStore() {
         })
       );
     },
-    [canvasLocked]
+    [canvasLocked, updatePresentOnly]
   );
 
   const recordSnapshotForBeforeDrag = useCallback(
     (snapshotBeforeDrag: CanvasNode[]) => {
       if (canvasLocked) return;
-      pushHistory(snapshotBeforeDrag);
-      setIsDirty(true);
+      setHistoryState((prev) => ({
+        ...prev,
+        past: [...prev.past.slice(-(MAX_HISTORY - 1)), cloneNodes(snapshotBeforeDrag)],
+        future: [],
+        isDirty: true
+      }));
     },
-    [canvasLocked, pushHistory]
+    [canvasLocked]
   );
 
   const deleteSelected = useCallback(() => {
@@ -295,24 +341,24 @@ export function useCanvasStore() {
     (ids: string[]) => {
       if (ids.length === 0) return;
       const idSet = new Set(ids);
-      setNodes((prev) => {
+      updatePresentOnly((prev) => {
         let maxZ = prev.reduce((m, n) => Math.max(m, n.zIndex), 0);
         return prev.map((n) => (idSet.has(n.id) ? { ...n, zIndex: ++maxZ } : n));
       });
     },
-    []
+    [updatePresentOnly]
   );
 
   const sendToBack = useCallback(
     (ids: string[]) => {
       if (ids.length === 0) return;
       const idSet = new Set(ids);
-      setNodes((prev) => {
+      updatePresentOnly((prev) => {
         let minZ = prev.reduce((m, n) => Math.min(m, n.zIndex), 0);
         return prev.map((n) => (idSet.has(n.id) ? { ...n, zIndex: --minZ } : n));
       });
     },
-    []
+    [updatePresentOnly]
   );
 
   const rotateSelected = useCallback(
@@ -425,18 +471,18 @@ export function useCanvasStore() {
 
       if (recordHistory) {
         const now = Date.now();
-        const shouldPushSnapshot = now - lastAdjustmentCommitTimeRef.current > 450;
-        lastAdjustmentCommitTimeRef.current = now;
+        const shouldPushSnapshot = now - lastColorAdjustmentCommitTimeRef.current > 450;
+        lastColorAdjustmentCommitTimeRef.current = now;
         if (shouldPushSnapshot) {
           commitWithHistory(updater);
         } else {
-          setNodes(updater);
+          updatePresentOnly(updater, true);
         }
       } else {
-        setNodes(updater);
+        updatePresentOnly(updater, true);
       }
     },
-    [canvasLocked, commitWithHistory]
+    [canvasLocked, commitWithHistory, updatePresentOnly]
   );
 
   const resetImageAdjustments = useCallback(
@@ -462,15 +508,12 @@ export function useCanvasStore() {
           if (node.id !== nodeId || node.type !== 'image') return node;
 
           // Calculate the full uncropped world box from current node box + old crop
-          const fullWorldWidth = node.width / Math.max(0.01, node.crop.width);
-          const fullWorldHeight = node.height / Math.max(0.01, node.crop.height);
-          const fullWorldX = node.x - node.crop.x * fullWorldWidth;
-          const fullWorldY = node.y - node.crop.y * fullWorldHeight;
+          const fullBox = computeUncroppedWorldBox(node);
 
-          const nextX = fullWorldX + newCrop.x * fullWorldWidth;
-          const nextY = fullWorldY + newCrop.y * fullWorldHeight;
-          const nextW = Math.max(20, fullWorldWidth * newCrop.width);
-          const nextH = Math.max(20, fullWorldHeight * newCrop.height);
+          const nextX = fullBox.x + newCrop.x * fullBox.width;
+          const nextY = fullBox.y + newCrop.y * fullBox.height;
+          const nextW = Math.max(20, fullBox.width * newCrop.width);
+          const nextH = Math.max(20, fullBox.height * newCrop.height);
 
           return {
             ...node,
@@ -498,7 +541,7 @@ export function useCanvasStore() {
             node.naturalHeight,
             node.rotation
           );
-          const fullWorldWidth = node.width / Math.max(0.01, node.crop.width);
+          const fullWorldWidth = node.width / Math.max(MIN_CROP_SIZE, node.crop.width);
           const aspect = oriented.width / Math.max(1, oriented.height);
           const fullWorldHeight = fullWorldWidth / aspect;
 
@@ -527,8 +570,8 @@ export function useCanvasStore() {
     ) => {
       if (canvasLocked) return;
       const now = Date.now();
-      const shouldPushSnapshot = now - lastAdjustmentCommitTimeRef.current > 600;
-      lastAdjustmentCommitTimeRef.current = now;
+      const shouldPushSnapshot = now - lastTextCommitTimeRef.current > 600;
+      lastTextCommitTimeRef.current = now;
       const updater = (prev: CanvasNode[]) =>
         prev.map((node) => {
           if (node.id !== nodeId || node.type !== 'text') return node;
@@ -537,10 +580,10 @@ export function useCanvasStore() {
       if (shouldPushSnapshot) {
         commitWithHistory(updater);
       } else {
-        setNodes(updater);
+        updatePresentOnly(updater, true);
       }
     },
-    [canvasLocked, commitWithHistory]
+    [canvasLocked, commitWithHistory, updatePresentOnly]
   );
 
   const packGrid = useCallback(() => {
@@ -595,19 +638,20 @@ export function useCanvasStore() {
       canvasLocked: boolean;
       noteFontSize?: number;
     }) => {
-      pastRef.current = [];
-      futureRef.current = [];
       const resolvedFontSize =
         typeof loaded.noteFontSize === 'number'
           ? clampNoteFontSize(loaded.noteFontSize)
           : readPersistedNoteFontSize();
       setNoteFontSize(resolvedFontSize);
       writePersistedNoteFontSize(resolvedFontSize);
-      setNodes(
-        loaded.nodes.map((n) =>
+      setHistoryState({
+        past: [],
+        present: loaded.nodes.map((n) =>
           n.type === 'text' ? { ...n, fontSize: resolvedFontSize } : n
-        )
-      );
+        ),
+        future: [],
+        isDirty: false
+      });
       setViewport({
         ...loaded.viewport,
         flipHorizontal: false
@@ -616,8 +660,6 @@ export function useCanvasStore() {
       setSelectedIds([]);
       setCroppingNodeId(null);
       setEditingTextId(null);
-      setHistoryTick((t) => t + 1);
-      setIsDirty(false);
     },
     []
   );
@@ -648,8 +690,8 @@ export function useCanvasStore() {
     changeGlobalNoteFontSize,
     viewport,
     setViewport,
-    canUndo: pastRef.current.length > 0 && !canvasLocked,
-    canRedo: futureRef.current.length > 0 && !canvasLocked,
+    canUndo: historyState.past.length > 0 && !canvasLocked,
+    canRedo: historyState.future.length > 0 && !canvasLocked,
     undo,
     redo,
     addImages,

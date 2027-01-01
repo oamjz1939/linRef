@@ -129,40 +129,46 @@ export function buildNativeContextMenuItems(
         type: 'checkbox',
         label: '开启 / 关闭黑白模式',
         accelerator: 'B',
-        checked: targetNode.adjustments.grayscale
+        checked: targetNode.adjustments.grayscale,
+        enabled: !canvasLocked
       },
       {
         id: 'open-color-curve',
-        label: '色彩与曲线调节...'
+        label: '色彩与曲线调节...',
+        enabled: !canvasLocked
       },
       { type: 'separator' },
       {
         id: 'start-crop',
         label: '剪裁图片',
-        accelerator: 'C'
+        accelerator: 'C',
+        enabled: !canvasLocked
       },
       {
         id: 'reset-crop',
         label: '重置剪裁',
-        enabled: cropped
+        enabled: !canvasLocked && cropped
       },
       { type: 'separator' },
       {
         id: 'rotate-cw',
         label: '顺时针旋转 90°',
-        accelerator: 'R'
+        accelerator: 'R',
+        enabled: !canvasLocked
       },
       {
         id: 'rotate-ccw',
         label: '逆时针旋转 90°',
-        accelerator: 'Shift+R'
+        accelerator: 'Shift+R',
+        enabled: !canvasLocked
       },
       {
         id: 'flip-horizontal',
         type: 'checkbox',
         label: '水平镜像翻转',
         accelerator: 'H',
-        checked: targetNode.flipX
+        checked: targetNode.flipX,
+        enabled: !canvasLocked
       },
       { type: 'separator' },
       {
@@ -173,7 +179,8 @@ export function buildNativeContextMenuItems(
       {
         id: 'delete-image',
         label: '删除图片',
-        accelerator: 'Delete'
+        accelerator: 'Delete',
+        enabled: !canvasLocked
       }
     ];
   }
@@ -223,22 +230,26 @@ export function buildNativeContextMenuItems(
     {
       id: 'paste-image',
       label: '粘贴图片',
-      accelerator: 'CmdOrCtrl+V'
+      accelerator: 'CmdOrCtrl+V',
+      enabled: !canvasLocked
     },
     {
       id: 'import-images',
-      label: '导入本地图片...'
+      label: '导入本地图片...',
+      enabled: !canvasLocked
     },
     {
       id: 'create-text',
       label: '新建文字便签',
-      accelerator: 'T'
+      accelerator: 'T',
+      enabled: !canvasLocked
     },
     { type: 'separator' },
     {
       id: 'pack-grid',
       label: '快速网格排列',
-      accelerator: 'A'
+      accelerator: 'A',
+      enabled: !canvasLocked
     },
     {
       id: 'fit-view',
@@ -399,26 +410,35 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
             label="开启 / 关闭黑白模式"
             shortcut="B"
             checked={imageNode.adjustments.grayscale}
-            onClick={() => runAndClose(onToggleGrayscale)}
+            disabled={canvasLocked}
+            onClick={() => {
+              if (!canvasLocked) runAndClose(onToggleGrayscale);
+            }}
           />
           <MenuItem
             icon={<Sliders size={14} />}
             label="色彩与曲线调节..."
-            onClick={() => runAndClose(onOpenColorCurve)}
+            disabled={canvasLocked}
+            onClick={() => {
+              if (!canvasLocked) runAndClose(onOpenColorCurve);
+            }}
           />
           <MenuDivider />
           <MenuItem
             icon={<Crop size={14} />}
             label="剪裁图片"
             shortcut="C"
-            onClick={() => runAndClose(onStartCrop)}
+            disabled={canvasLocked}
+            onClick={() => {
+              if (!canvasLocked) runAndClose(onStartCrop);
+            }}
           />
           <MenuItem
             icon={<RotateCcw size={14} />}
             label="重置剪裁"
-            disabled={!cropped}
+            disabled={canvasLocked || !cropped}
             onClick={() => {
-              if (cropped) runAndClose(onResetCrop);
+              if (!canvasLocked && cropped) runAndClose(onResetCrop);
             }}
           />
           <MenuDivider />
@@ -426,20 +446,29 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
             icon={<RotateCw size={14} />}
             label="顺时针旋转 90°"
             shortcut="R"
-            onClick={() => runAndClose(onRotateCW)}
+            disabled={canvasLocked}
+            onClick={() => {
+              if (!canvasLocked) runAndClose(onRotateCW);
+            }}
           />
           <MenuItem
             icon={<RotateCcw size={14} />}
             label="逆时针旋转 90°"
             shortcut="Shift+R"
-            onClick={() => runAndClose(onRotateCCW)}
+            disabled={canvasLocked}
+            onClick={() => {
+              if (!canvasLocked) runAndClose(onRotateCCW);
+            }}
           />
           <MenuItem
             icon={<FlipHorizontal size={14} />}
             label="水平镜像翻转"
             shortcut="H"
             checked={imageNode.flipX}
-            onClick={() => runAndClose(onFlipImageHorizontal)}
+            disabled={canvasLocked}
+            onClick={() => {
+              if (!canvasLocked) runAndClose(onFlipImageHorizontal);
+            }}
           />
           <MenuDivider />
           <MenuItem
@@ -453,7 +482,10 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
             label="删除图片"
             shortcut="Del"
             danger
-            onClick={() => runAndClose(onDeleteImage)}
+            disabled={canvasLocked}
+            onClick={() => {
+              if (!canvasLocked) runAndClose(onDeleteImage);
+            }}
           />
         </>
       ) : textNode ? (
@@ -527,25 +559,37 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
             icon={<ClipboardPaste size={14} />}
             label="粘贴图片"
             shortcut="Cmd/Ctrl+V"
-            onClick={() => runAndClose(onPasteImage)}
+            disabled={canvasLocked}
+            onClick={() => {
+              if (!canvasLocked) runAndClose(onPasteImage);
+            }}
           />
           <MenuItem
             icon={<ImagePlus size={14} />}
             label="导入本地图片..."
-            onClick={() => runAndClose(onImportLocalImages)}
+            disabled={canvasLocked}
+            onClick={() => {
+              if (!canvasLocked) runAndClose(onImportLocalImages);
+            }}
           />
           <MenuItem
             icon={<Type size={14} />}
             label="新建文字便签"
             shortcut="T"
-            onClick={() => runAndClose(onCreateTextNote)}
+            disabled={canvasLocked}
+            onClick={() => {
+              if (!canvasLocked) runAndClose(onCreateTextNote);
+            }}
           />
           <MenuDivider />
           <MenuItem
             icon={<LayoutGrid size={14} />}
             label="快速网格排列"
             shortcut="A"
-            onClick={() => runAndClose(onPackGrid)}
+            disabled={canvasLocked}
+            onClick={() => {
+              if (!canvasLocked) runAndClose(onPackGrid);
+            }}
           />
           <MenuItem
             icon={<Maximize2 size={14} />}

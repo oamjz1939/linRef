@@ -7,8 +7,29 @@ import {
   NormalizedCrop
 } from '../types';
 
+export const MIN_CROP_SIZE = 0.05;
+
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
+}
+
+/**
+ * 根据节点当前的裁切矩形和画布显示尺寸，反算完整未裁切原图的世界坐标外接框。
+ */
+export function computeUncroppedWorldBox(
+  node: Pick<ImageCanvasNode, 'x' | 'y' | 'width' | 'height' | 'crop'>
+): { x: number; y: number; width: number; height: number } {
+  const prevCrop = node.crop || DEFAULT_CROP;
+  const fullWorldWidth = node.width / Math.max(MIN_CROP_SIZE, prevCrop.width);
+  const fullWorldHeight = node.height / Math.max(MIN_CROP_SIZE, prevCrop.height);
+  const fullWorldX = node.x - prevCrop.x * fullWorldWidth;
+  const fullWorldY = node.y - prevCrop.y * fullWorldHeight;
+  return {
+    x: fullWorldX,
+    y: fullWorldY,
+    width: fullWorldWidth,
+    height: fullWorldHeight
+  };
 }
 
 function clampByte(v: number): number {
@@ -248,8 +269,8 @@ export function transformCropRotateCW(crop: NormalizedCrop): NormalizedCrop {
   return {
     x: clamp(1 - (crop.y + crop.height), 0, 1),
     y: clamp(crop.x, 0, 1),
-    width: clamp(crop.height, 0.01, 1),
-    height: clamp(crop.width, 0.01, 1)
+    width: clamp(crop.height, MIN_CROP_SIZE, 1),
+    height: clamp(crop.width, MIN_CROP_SIZE, 1)
   };
 }
 
@@ -260,8 +281,8 @@ export function transformCropRotateCCW(crop: NormalizedCrop): NormalizedCrop {
   return {
     x: clamp(crop.y, 0, 1),
     y: clamp(1 - (crop.x + crop.width), 0, 1),
-    width: clamp(crop.height, 0.01, 1),
-    height: clamp(crop.width, 0.01, 1)
+    width: clamp(crop.height, MIN_CROP_SIZE, 1),
+    height: clamp(crop.width, MIN_CROP_SIZE, 1)
   };
 }
 
@@ -375,10 +396,10 @@ export function renderProcessedImage(
   const { width: orientedW, height: orientedH } = getOrientedDimensions(natW, natH, node.rotation);
 
   const crop = node.crop || DEFAULT_CROP;
-  const cropX = clamp(crop.x, 0, 0.99) * orientedW;
-  const cropY = clamp(crop.y, 0, 0.99) * orientedH;
-  const cropW = Math.max(1, clamp(crop.width, 0.01, 1 - crop.x) * orientedW);
-  const cropH = Math.max(1, clamp(crop.height, 0.01, 1 - crop.y) * orientedH);
+  const cropX = clamp(crop.x, 0, 1 - MIN_CROP_SIZE) * orientedW;
+  const cropY = clamp(crop.y, 0, 1 - MIN_CROP_SIZE) * orientedH;
+  const cropW = Math.max(1, clamp(crop.width, MIN_CROP_SIZE, 1 - crop.x) * orientedW);
+  const cropH = Math.max(1, clamp(crop.height, MIN_CROP_SIZE, 1 - crop.y) * orientedH);
 
   const targetW = Math.max(1, Math.round(cropW));
   const targetH = Math.max(1, Math.round(cropH));

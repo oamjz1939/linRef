@@ -318,6 +318,35 @@ function registerIpcHandlers(): void {
     }
   });
 
+  ipcMain.handle('window:cancel-close', () => {
+    isAppQuitting = false;
+  });
+
+  ipcMain.handle(
+    'dialog:confirm-unsaved-changes',
+    async (
+      _event,
+      options?: { title?: string; message?: string; detail?: string }
+    ): Promise<'save' | 'discard' | 'cancel'> => {
+      if (!mainWindow || mainWindow.isDestroyed()) {
+        return 'cancel';
+      }
+      const choice = await dialog.showMessageBox(mainWindow, {
+        type: 'question',
+        buttons: ['保存', '不保存', '取消'],
+        defaultId: 0,
+        cancelId: 2,
+        noLink: true,
+        title: options?.title || '未保存的更改',
+        message: options?.message || '打开新工程前，是否保存对当前工程的更改？',
+        detail: options?.detail || '如果选择“不保存”，您所做的修改将会丢失。'
+      });
+      if (choice.response === 0) return 'save';
+      if (choice.response === 1) return 'discard';
+      return 'cancel';
+    }
+  );
+
   ipcMain.handle('project:consume-pending-open', () => {
     isRendererReady = true;
     const nextPath = pendingOpenFilePath;

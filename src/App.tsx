@@ -7,10 +7,12 @@ import { ColorCurvePanel } from './components/ColorCurvePanel';
 import { CropOverlay } from './components/CropOverlay';
 import { CanvasNode, ImageCanvasNode, Point } from './types';
 import { renderProcessedImage } from './utils/imageProcessor';
-import { exportProjectToLref, importProjectFromLref } from './utils/projectArchive';
+import { exportProjectToLrefWithReport, importProjectFromLref } from './utils/projectArchive';
 import { exportCanvasToPngBytes, formatExportPngFilename } from './utils/canvasExporter';
 import {
   blobToDataUrl,
+  cancelCloseWindow,
+  confirmUnsavedChanges,
   consumePendingOpenFile,
   copyImageToClipboard,
   forceCloseWindow,
@@ -317,6 +319,9 @@ export const App: React.FC = () => {
   const handleToggleCanvasLock = useCallback(() => {
     setCanvasLocked((prev) => {
       const next = !prev;
+      if (next) {
+        setShowColorCurvePanel(false);
+      }
       showToast(next ? '画布已锁定 (L)' : '画布已解锁 (L)');
       return next;
     });
@@ -335,7 +340,27 @@ export const App: React.FC = () => {
   // Save .lref project
   const handleSaveProject = useCallback(async (): Promise<boolean> => {
     try {
-      const bytes = await exportProjectToLref(nodes, viewport, canvasLocked, noteFontSize);
+      const { bytes, skippedNodes } = await exportProjectToLrefWithReport(
+        nodes,
+        viewport,
+        canvasLocked,
+        noteFontSize
+      );
+      if (skippedNodes.length > 0) {
+        const previewNames = skippedNodes
+          .slice(0, 3)
+          .map((item) => item.name)
+          .join('、');
+        const suffix = skippedNodes.length > 3 ? ` 等 ${skippedNodes.length} 项` : '';
+        const shouldContinue = window.confirm(
+          `有 ${skippedNodes.length} 张图片导出失败（${previewNames}${suffix}），继续保存将不会包含这些图片。是否仍要保存工程？`
+        );
+        if (!shouldContinue) {
+          showToast('已取消保存，避免覆盖原工程文件');
+          return false;
+        }
+      }
+
       const res = await saveProjectFile(bytes, currentProjectPath);
       if (res.saved) {
         if (res.filePath) {
@@ -345,7 +370,11 @@ export const App: React.FC = () => {
           }
         }
         setIsDirty(false);
-        showToast('工程已保存 (.lref)');
+        if (skippedNodes.length > 0) {
+          showToast(`工程已保存，但跳过了 ${skippedNodes.length} 张异常图片`);
+        } else {
+          showToast('工程已保存 (.lref)');
+        }
         return true;
       }
       if (res.error) {
@@ -361,6 +390,21 @@ export const App: React.FC = () => {
     }
   }, [nodes, viewport, canvasLocked, noteFontSize, currentProjectPath, setIsDirty, showToast]);
 
+  // Confirm unsaved changes before replacing the current canvas with another project
+  const confirmBeforeReplacingProject = useCallback(async (): Promise<boolean> => {
+    if (!isDirty) return true;
+    const choice = await confirmUnsavedChanges({
+      title: '未保存的更改',
+      message: '打开新工程前，是否保存对当前工程的更改？',
+      detail: '如果选择“不保存”，您所做的修改将会丢失。'
+    });
+    if (choice === 'cancel') return false;
+    if (choice === 'save') {
+      return await handleSaveProject();
+    }
+    return true;
+  }, [isDirty, handleSaveProject]);
+
   // Sync document dirty state with Electron and browser window
   useEffect(() => {
     setDocumentDirty(isDirty);
@@ -372,6 +416,8 @@ export const App: React.FC = () => {
       const saved = await handleSaveProject();
       if (saved) {
         await forceCloseWindow();
+      } else {
+        await cancelCloseWindow();
       }
     });
     return unsubscribe;
@@ -394,8 +440,11 @@ export const App: React.FC = () => {
 
   // Open .lref project (optionally from a known file path)
   const handleOpenProject = useCallback(
-    async (filePath?: string) => {
+    async (filePath?: string, skipDirtyCheck = false) => {
       try {
+        if (!skipDirtyCheck && !(await confirmBeforeReplacingProject())) {
+          return;
+        }
         const res = await openProjectFile(filePath);
         if (res.canceled || !res.data) return;
         const loaded = await importProjectFromLref(res.data);
@@ -411,24 +460,28 @@ export const App: React.FC = () => {
           setCurrentProjectPath(undefined);
           setCurrentProjectName(undefined);
         }
-        showToast('已加载工程文件');
+        if (loaded.skippedNodes.length > 0) {
+          showToast(`已加载工程，但跳过了 ${loaded.skippedNodes.length} 个损坏或缺失资源`);
+        } else {
+          showToast('已加载工程文件');
+        }
       } catch (err: unknown) {
         console.error('打开 .lref 工程文件失败:', err);
         showToast('打开 .lref 工程文件失败');
       }
     },
-    [loadProjectState, showToast]
+    [confirmBeforeReplacingProject, loadProjectState, showToast]
   );
 
   // Open .lref file passed via OS file association (cold start or while running)
   useEffect(() => {
     const unsubscribeOpen = onOpenProjectFile((filePath) => {
-      void handleOpenProject(filePath);
+      void handleOpenProject(filePath, true);
     });
     const unsubscribeSaveAndOpen = onRequestSaveAndOpen(async (filePath) => {
       const saved = await handleSaveProject();
       if (saved) {
-        await handleOpenProject(filePath);
+        await handleOpenProject(filePath, true);
       }
     });
     return () => {
@@ -441,7 +494,7 @@ export const App: React.FC = () => {
     consumePendingOpenFile()
       .then((filePath) => {
         if (filePath) {
-          void handleOpenProject(filePath);
+          void handleOpenProject(filePath, true);
         }
       })
       .catch(() => {});
@@ -496,50 +549,52 @@ export const App: React.FC = () => {
 
         switch (actionId) {
           case 'toggle-grayscale':
-            toggleSelectedGrayscale();
+            if (!canvasLocked) toggleSelectedGrayscale();
             break;
           case 'open-color-curve':
-            setShowColorCurvePanel(true);
+            if (!canvasLocked) setShowColorCurvePanel(true);
             break;
           case 'start-crop':
-            if (targetNode?.type === 'image') {
+            if (!canvasLocked && targetNode?.type === 'image') {
               setCroppingNodeId(targetNode.id);
             }
             break;
           case 'reset-crop':
-            if (targetNode?.type === 'image') {
+            if (!canvasLocked && targetNode?.type === 'image') {
               resetImageCrop(targetNode.id);
               showToast('已重置图片裁切');
             }
             break;
           case 'rotate-cw':
-            rotateSelected('cw');
+            if (!canvasLocked) rotateSelected('cw');
             break;
           case 'rotate-ccw':
-            rotateSelected('ccw');
+            if (!canvasLocked) rotateSelected('ccw');
             break;
           case 'flip-horizontal':
-            flipSelectedHorizontal();
+            if (!canvasLocked) flipSelectedHorizontal();
             break;
           case 'copy-image':
             handleCopySelectedImage();
             break;
           case 'delete-image':
           case 'delete-text':
-            deleteSelected();
+            if (!canvasLocked) deleteSelected();
             break;
           case 'edit-text':
-            if (targetNode?.type === 'text') {
+            if (!canvasLocked && targetNode?.type === 'text') {
               setEditingTextId(targetNode.id);
             }
             break;
           case 'increase-note-font': {
+            if (canvasLocked) break;
             const next = Math.min(64, noteFontSize + 2);
             changeGlobalNoteFontSize(2);
             showToast(`便签文字已放大 (${next}px)`);
             break;
           }
           case 'decrease-note-font': {
+            if (canvasLocked) break;
             const next = Math.max(10, noteFontSize - 2);
             changeGlobalNoteFontSize(-2);
             showToast(`便签文字已缩小 (${next}px)`);
@@ -673,6 +728,9 @@ export const App: React.FC = () => {
     const lrefFile = files.find((f) => f.name.toLowerCase().endsWith('.lref'));
     if (lrefFile) {
       try {
+        if (!(await confirmBeforeReplacingProject())) {
+          return;
+        }
         const buf = await lrefFile.arrayBuffer();
         const loaded = await importProjectFromLref(new Uint8Array(buf));
         loadProjectState(loaded);
@@ -684,7 +742,13 @@ export const App: React.FC = () => {
           setCurrentProjectPath(undefined);
           setCurrentProjectName(lrefFile.name);
         }
-        showToast(`已打开工程: ${lrefFile.name}`);
+        if (loaded.skippedNodes.length > 0) {
+          showToast(
+            `已打开工程: ${lrefFile.name}（跳过 ${loaded.skippedNodes.length} 个异常资源）`
+          );
+        } else {
+          showToast(`已打开工程: ${lrefFile.name}`);
+        }
       } catch (err: unknown) {
         console.error('解析 .lref 工程文件失败:', err);
         showToast('解析 .lref 工程文件失败');
@@ -821,8 +885,14 @@ export const App: React.FC = () => {
         }
         case 'a': {
           e.preventDefault();
-          packGrid();
-          showToast('已完成网格排列 (A)');
+          if (canvasLocked) {
+            showToast('画布已锁定，请按 L 解锁后再排列');
+            break;
+          }
+          if (nodes.length > 0) {
+            packGrid();
+            showToast('已完成网格排列 (A)');
+          }
           break;
         }
         case 't': {
@@ -832,6 +902,10 @@ export const App: React.FC = () => {
         }
         case 'b': {
           e.preventDefault();
+          if (canvasLocked) {
+            showToast('画布已锁定，请按 L 解锁后再修改');
+            break;
+          }
           if (selectedImageNodes.length > 0) {
             toggleSelectedGrayscale();
             showToast('已切换黑白观察模式 (B)');
@@ -840,6 +914,10 @@ export const App: React.FC = () => {
         }
         case 'h': {
           e.preventDefault();
+          if (canvasLocked) {
+            showToast('画布已锁定，请按 L 解锁后再翻转');
+            break;
+          }
           if (!e.shiftKey && selectedImageNodes.length > 0) {
             flipSelectedHorizontal();
             showToast('已水平翻转选中图片 (H)');
@@ -848,6 +926,10 @@ export const App: React.FC = () => {
         }
         case 'r': {
           e.preventDefault();
+          if (canvasLocked) {
+            showToast('画布已锁定，请按 L 解锁后再旋转');
+            break;
+          }
           if (selectedImageNodes.length > 0) {
             rotateSelected(e.shiftKey ? 'ccw' : 'cw');
           }
@@ -917,6 +999,7 @@ export const App: React.FC = () => {
     spacePressed,
     xZoomPressed,
     canvasLocked,
+    nodes.length,
     selectedIds,
     selectedImageNodes,
     primarySelectedImage,
@@ -1028,15 +1111,19 @@ export const App: React.FC = () => {
           noteFontSize={noteFontSize}
           canExportPng={nodes.length > 0}
           onClose={() => setContextMenuState(null)}
-          onToggleGrayscale={toggleSelectedGrayscale}
-          onOpenColorCurve={() => setShowColorCurvePanel(true)}
+          onToggleGrayscale={() => {
+            if (!canvasLocked) toggleSelectedGrayscale();
+          }}
+          onOpenColorCurve={() => {
+            if (!canvasLocked) setShowColorCurvePanel(true);
+          }}
           onStartCrop={() => {
-            if (contextMenuState.targetNode?.type === 'image') {
+            if (!canvasLocked && contextMenuState.targetNode?.type === 'image') {
               setCroppingNodeId(contextMenuState.targetNode.id);
             }
           }}
           onResetCrop={() => {
-            if (contextMenuState.targetNode?.type === 'image') {
+            if (!canvasLocked && contextMenuState.targetNode?.type === 'image') {
               resetImageCrop(contextMenuState.targetNode.id);
               showToast('已重置图片裁切');
             }
