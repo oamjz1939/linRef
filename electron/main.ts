@@ -19,7 +19,11 @@ let isPromptingClose = false;
 let isPromptingOpenFile = false;
 let isAppQuitting = false;
 let isRendererReady = false;
+const authorizedOpenPaths = new Set<string>();
 let pendingOpenFilePath: string | null = extractLrefPathFromArgv(process.argv);
+if (pendingOpenFilePath) {
+  authorizedOpenPaths.add(pendingOpenFilePath);
+}
 
 function extractLrefPathFromArgv(argv: string[]): string | null {
   for (let i = 1; i < argv.length; i++) {
@@ -50,6 +54,8 @@ async function handleExternalOpenFile(rawFilePath: string): Promise<void> {
   } catch {
     return;
   }
+
+  authorizedOpenPaths.add(resolvedPath);
 
   if (!mainWindow || mainWindow.isDestroyed()) {
     pendingOpenFilePath = resolvedPath;
@@ -377,8 +383,8 @@ function registerIpcHandlers(): void {
     if (!mainWindow) return { canceled: true, error: '窗口已销毁' };
 
     try {
-      let targetPath = filePath;
-      if (!targetPath || !path.isAbsolute(targetPath)) {
+      let targetPath: string;
+      if (!filePath || !path.isAbsolute(filePath)) {
         const result = await dialog.showOpenDialog(mainWindow, {
           title: '打开 linRef 参考图工程',
           properties: ['openFile'],
@@ -387,7 +393,20 @@ function registerIpcHandlers(): void {
         if (result.canceled || result.filePaths.length === 0) {
           return { canceled: true };
         }
-        targetPath = result.filePaths[0];
+        targetPath = path.resolve(result.filePaths[0]);
+      } else {
+        targetPath = path.resolve(filePath);
+        if (
+          !targetPath.toLowerCase().endsWith('.lref') ||
+          !authorizedOpenPaths.has(targetPath)
+        ) {
+          return { canceled: true, error: '未授权的工程文件路径' };
+        }
+      }
+
+      const stat = await fs.promises.stat(targetPath);
+      if (!stat.isFile()) {
+        return { canceled: true, error: '目标路径不是有效文件' };
       }
 
       const buffer = await fs.promises.readFile(targetPath);
