@@ -381,7 +381,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
         maxHeight: 'calc(100vh - 16px)',
         overflowY: 'auto',
         padding: '5px',
-        backgroundColor: 'rgba(24, 24, 27, 0.96)',
+        backgroundColor: 'rgba(24, 22, 30, 0.96)',
         backdropFilter: 'blur(16px)',
         border: '1px solid rgba(63, 63, 70, 0.85)',
         borderRadius: 10,
@@ -650,7 +650,7 @@ const MenuItem: React.FC<MenuItemProps> = ({
           : danger
           ? '#f87171'
           : checked
-          ? '#38bdf8'
+          ? '#b0bce0'
           : '#e4e4e7',
         cursor: disabled ? 'not-allowed' : 'pointer',
         fontSize: 12.5,
@@ -666,7 +666,7 @@ const MenuItem: React.FC<MenuItemProps> = ({
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        {checked && <Check size={13} color="#38bdf8" />}
+        {checked && <Check size={13} color="#b0bce0" />}
         {shortcut && (
           <span
             style={{

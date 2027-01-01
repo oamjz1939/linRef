@@ -128,7 +128,7 @@ function createWindow(): void {
     height: 820,
     minWidth: 480,
     minHeight: 360,
-    backgroundColor: '#18181b',
+    backgroundColor: '#16151b',
     icon: iconPath,
     frame: isMac ? true : false,
     titleBarStyle: isMac ? 'hiddenInset' : 'default',

@@ -264,7 +264,7 @@ export const CropOverlay: React.FC<CropOverlayProps> = ({
           top: cropBoxTop,
           width: cropBoxWidth,
           height: cropBoxHeight,
-          border: '2px solid #38bdf8',
+          border: '2px solid #b0bce0',
           boxShadow: '0 0 0 9999px rgba(9, 9, 11, 0.62)',
           cursor: 'move',
           touchAction: 'none'
@@ -342,8 +342,8 @@ export const CropOverlay: React.FC<CropOverlayProps> = ({
               position: 'absolute',
               width: 12,
               height: 12,
-              backgroundColor: '#38bdf8',
-              border: '2px solid #18181b',
+              backgroundColor: '#b0bce0',
+              border: '2px solid #16151b',
               borderRadius: 3,
               cursor: item.cursor,
               ...('left' in item ? { left: item.left } : {}),
@@ -370,9 +370,9 @@ export const CropOverlay: React.FC<CropOverlayProps> = ({
           justifyContent: 'center',
           gap: isIconOnly ? 6 : 8,
           padding: isIconOnly ? '6px 10px' : '7px 12px',
-          backgroundColor: 'rgba(24, 24, 27, 0.95)',
+          backgroundColor: 'rgba(24, 22, 30, 0.95)',
           backdropFilter: 'blur(14px)',
-          border: '1px solid rgba(63, 63, 70, 0.85)',
+          border: '1px solid rgba(72, 66, 86, 0.82)',
           borderRadius: 12,
           boxShadow: '0 14px 32px rgba(0, 0, 0, 0.6)',
           color: '#f4f4f5',
@@ -392,7 +392,7 @@ export const CropOverlay: React.FC<CropOverlayProps> = ({
             flexShrink: 0
           }}
         >
-          <Crop size={14} color="#38bdf8" style={{ flexShrink: 0 }} />
+          <Crop size={14} color="#b0bce0" style={{ flexShrink: 0 }} />
           {!isIconOnly && (
             <span style={{ fontWeight: 600, color: '#e4e4e7' }}>剪裁</span>
           )}
@@ -414,7 +414,7 @@ export const CropOverlay: React.FC<CropOverlayProps> = ({
             padding: isIconOnly ? '6px 8px' : '5px 11px',
             borderRadius: 7,
             border: 'none',
-            backgroundColor: '#0284c7',
+            backgroundColor: '#5f6b91',
             color: '#ffffff',
             fontWeight: 600,
             fontSize: 12,

@@ -221,7 +221,7 @@ export function useCanvasStore() {
           height: 90,
           fontSize: noteFontSize,
           color: '#f3f4f6',
-          backgroundColor: 'rgba(30, 41, 59, 0.88)',
+          backgroundColor: 'rgba(29, 33, 46, 0.90)',
           zIndex: maxZ + 1
         };
         return [...prev, textNode];

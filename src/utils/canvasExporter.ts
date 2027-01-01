@@ -9,7 +9,7 @@ import {
   renderProcessedImage
 } from './imageProcessor';
 
-export const EXPORT_BACKGROUND_COLOR = '#18181b';
+export const EXPORT_BACKGROUND_COLOR = '#16151b';
 export const DEFAULT_EXPORT_PADDING = 0;
 export const MAX_EXPORT_CANVAS_SIDE = 16384;
 export const MAX_EXPORT_CANVAS_PIXELS = 200_000_000;
@@ -232,7 +232,7 @@ function drawTextNoteNode(
   ctx.save();
 
   drawRoundedRectPath(ctx, node.x, node.y, node.width, node.height, 8);
-  ctx.fillStyle = node.backgroundColor || 'rgba(30, 41, 59, 0.88)';
+  ctx.fillStyle = node.backgroundColor || 'rgba(29, 33, 46, 0.90)';
   ctx.fill();
   ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
   ctx.lineWidth = 1;
