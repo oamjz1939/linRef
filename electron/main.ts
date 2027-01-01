@@ -16,7 +16,97 @@ let mainWindow: BrowserWindow | null = null;
 let isDocumentDirty = false;
 let isForceClosing = false;
 let isPromptingClose = false;
+let isPromptingOpenFile = false;
 let isAppQuitting = false;
+let isRendererReady = false;
+let pendingOpenFilePath: string | null = extractLrefPathFromArgv(process.argv);
+
+function extractLrefPathFromArgv(argv: string[]): string | null {
+  for (let i = 1; i < argv.length; i++) {
+    const arg = argv[i];
+    if (!arg || arg.startsWith('-')) continue;
+    if (!arg.toLowerCase().endsWith('.lref')) continue;
+    const resolved = path.resolve(arg);
+    try {
+      if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
+        return resolved;
+      }
+    } catch {
+      // 忽略无法访问的路径
+    }
+  }
+  return null;
+}
+
+async function handleExternalOpenFile(rawFilePath: string): Promise<void> {
+  if (!rawFilePath || !rawFilePath.toLowerCase().endsWith('.lref')) {
+    return;
+  }
+  const resolvedPath = path.resolve(rawFilePath);
+  try {
+    if (!fs.existsSync(resolvedPath) || !fs.statSync(resolvedPath).isFile()) {
+      return;
+    }
+  } catch {
+    return;
+  }
+
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    pendingOpenFilePath = resolvedPath;
+    if (app.isReady()) {
+      createWindow();
+    }
+    return;
+  }
+
+  if (!isRendererReady) {
+    pendingOpenFilePath = resolvedPath;
+    return;
+  }
+
+  if (mainWindow.isMinimized()) {
+    mainWindow.restore();
+  }
+  mainWindow.show();
+  mainWindow.focus();
+
+  if (!isDocumentDirty) {
+    mainWindow.webContents.send('app:open-project-file', resolvedPath);
+    return;
+  }
+
+  if (isPromptingOpenFile || isPromptingClose) {
+    return;
+  }
+
+  isPromptingOpenFile = true;
+  try {
+    const choice = await dialog.showMessageBox(mainWindow, {
+      type: 'question',
+      buttons: ['保存', '不保存', '取消'],
+      defaultId: 0,
+      cancelId: 2,
+      noLink: true,
+      title: '未保存的更改',
+      message: '打开新工程前，是否保存对当前工程的更改？',
+      detail: '如果选择“不保存”，您所做的修改将会丢失。'
+    });
+
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      return;
+    }
+
+    if (choice.response === 0) {
+      mainWindow.webContents.send('app:request-save-and-open', resolvedPath);
+    } else if (choice.response === 1) {
+      mainWindow.webContents.send('app:open-project-file', resolvedPath);
+    }
+  } catch (err) {
+    console.error('切换工程确认弹窗异常:', err);
+  } finally {
+    isPromptingOpenFile = false;
+  }
+}
 
 function getAppIconPath(): string | undefined {
   const isMac = process.platform === 'darwin';
@@ -132,6 +222,8 @@ function createWindow(): void {
     mainWindow = null;
     isForceClosing = false;
     isPromptingClose = false;
+    isPromptingOpenFile = false;
+    isRendererReady = false;
   });
 }
 
@@ -218,6 +310,13 @@ function registerIpcHandlers(): void {
     } else {
       mainWindow?.destroy();
     }
+  });
+
+  ipcMain.handle('project:consume-pending-open', () => {
+    isRendererReady = true;
+    const nextPath = pendingOpenFilePath;
+    pendingOpenFilePath = null;
+    return nextPath;
   });
 
   ipcMain.handle('clipboard:write-image', (_event, dataUrl: string) => {
@@ -378,32 +477,58 @@ function registerIpcHandlers(): void {
   );
 }
 
-app.whenReady().then(() => {
-  if (process.platform === 'darwin' && app.dock) {
-    const macIconPath = getAppIconPath();
-    if (macIconPath) {
-      const dockIcon = nativeImage.createFromPath(macIconPath);
-      if (!dockIcon.isEmpty()) {
-        app.dock.setIcon(dockIcon);
-      }
-    }
-  }
-  registerIpcHandlers();
-  createWindow();
+const gotTheLock = app.requestSingleInstanceLock();
 
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow();
+if (!gotTheLock) {
+  app.quit();
+} else {
+  app.on('second-instance', (_event, commandLine) => {
+    const filePath = extractLrefPathFromArgv(commandLine);
+    if (filePath) {
+      void handleExternalOpenFile(filePath);
+      return;
+    }
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) {
+        mainWindow.restore();
+      }
+      mainWindow.show();
+      mainWindow.focus();
     }
   });
-});
 
-app.on('before-quit', () => {
-  isAppQuitting = true;
-});
+  app.on('open-file', (event, filePath) => {
+    event.preventDefault();
+    void handleExternalOpenFile(filePath);
+  });
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit();
-  }
-});
+  app.whenReady().then(() => {
+    if (process.platform === 'darwin' && app.dock) {
+      const macIconPath = getAppIconPath();
+      if (macIconPath) {
+        const dockIcon = nativeImage.createFromPath(macIconPath);
+        if (!dockIcon.isEmpty()) {
+          app.dock.setIcon(dockIcon);
+        }
+      }
+    }
+    registerIpcHandlers();
+    createWindow();
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        createWindow();
+      }
+    });
+  });
+
+  app.on('before-quit', () => {
+    isAppQuitting = true;
+  });
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') {
+      app.quit();
+    }
+  });
+}

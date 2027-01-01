@@ -11,12 +11,15 @@ import { exportProjectToLref, importProjectFromLref } from './utils/projectArchi
 import { exportCanvasToPngBytes, formatExportPngFilename } from './utils/canvasExporter';
 import {
   blobToDataUrl,
+  consumePendingOpenFile,
   copyImageToClipboard,
   forceCloseWindow,
   getAlwaysOnTop,
   getPathForFile,
   isElectron,
+  onOpenProjectFile,
   onRequestSaveAndClose,
+  onRequestSaveAndOpen,
   openProjectFile,
   readImageFromClipboard,
   savePngFile,
@@ -389,30 +392,60 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [isDirty]);
 
-  // Open .lref project
-  const handleOpenProject = useCallback(async () => {
-    try {
-      const res = await openProjectFile();
-      if (res.canceled || !res.data) return;
-      const loaded = await importProjectFromLref(res.data);
-      loadProjectState(loaded);
-      if (res.filePath) {
-        setCurrentProjectName(res.filePath);
-        if (isAbsolutePath(res.filePath)) {
-          setCurrentProjectPath(res.filePath);
+  // Open .lref project (optionally from a known file path)
+  const handleOpenProject = useCallback(
+    async (filePath?: string) => {
+      try {
+        const res = await openProjectFile(filePath);
+        if (res.canceled || !res.data) return;
+        const loaded = await importProjectFromLref(res.data);
+        loadProjectState(loaded);
+        if (res.filePath) {
+          setCurrentProjectName(res.filePath);
+          if (isAbsolutePath(res.filePath)) {
+            setCurrentProjectPath(res.filePath);
+          } else {
+            setCurrentProjectPath(undefined);
+          }
         } else {
           setCurrentProjectPath(undefined);
+          setCurrentProjectName(undefined);
         }
-      } else {
-        setCurrentProjectPath(undefined);
-        setCurrentProjectName(undefined);
+        showToast('已加载工程文件');
+      } catch (err: unknown) {
+        console.error('打开 .lref 工程文件失败:', err);
+        showToast('打开 .lref 工程文件失败');
       }
-      showToast('已加载工程文件');
-    } catch (err: unknown) {
-      console.error('打开 .lref 工程文件失败:', err);
-      showToast('打开 .lref 工程文件失败');
-    }
-  }, [loadProjectState, showToast]);
+    },
+    [loadProjectState, showToast]
+  );
+
+  // Open .lref file passed via OS file association (cold start or while running)
+  useEffect(() => {
+    const unsubscribeOpen = onOpenProjectFile((filePath) => {
+      void handleOpenProject(filePath);
+    });
+    const unsubscribeSaveAndOpen = onRequestSaveAndOpen(async (filePath) => {
+      const saved = await handleSaveProject();
+      if (saved) {
+        await handleOpenProject(filePath);
+      }
+    });
+    return () => {
+      unsubscribeOpen();
+      unsubscribeSaveAndOpen();
+    };
+  }, [handleOpenProject, handleSaveProject]);
+
+  useEffect(() => {
+    consumePendingOpenFile()
+      .then((filePath) => {
+        if (filePath) {
+          void handleOpenProject(filePath);
+        }
+      })
+      .catch(() => {});
+  }, [handleOpenProject]);
 
   // Export entire canvas to a lossless PNG image
   const handleExportCanvasPng = useCallback(async () => {

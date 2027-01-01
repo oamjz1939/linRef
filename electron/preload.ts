@@ -32,6 +32,9 @@ export interface ElectronAPI {
   setDocumentDirty: (dirty: boolean) => Promise<boolean>;
   forceCloseWindow: () => Promise<void>;
   onRequestSaveAndClose: (callback: () => void) => () => void;
+  consumePendingOpenFile: () => Promise<string | null>;
+  onOpenProjectFile: (callback: (filePath: string) => void) => () => void;
+  onRequestSaveAndOpen: (callback: (filePath: string) => void) => () => void;
   getPathForFile: (file: File) => string;
 }
 
@@ -57,6 +60,21 @@ const api: ElectronAPI = {
     ipcRenderer.on('app:request-save-and-close', handler);
     return () => {
       ipcRenderer.removeListener('app:request-save-and-close', handler);
+    };
+  },
+  consumePendingOpenFile: () => ipcRenderer.invoke('project:consume-pending-open'),
+  onOpenProjectFile: (callback: (filePath: string) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, filePath: string) => callback(filePath);
+    ipcRenderer.on('app:open-project-file', handler);
+    return () => {
+      ipcRenderer.removeListener('app:open-project-file', handler);
+    };
+  },
+  onRequestSaveAndOpen: (callback: (filePath: string) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, filePath: string) => callback(filePath);
+    ipcRenderer.on('app:request-save-and-open', handler);
+    return () => {
+      ipcRenderer.removeListener('app:request-save-and-open', handler);
     };
   },
   getPathForFile: (file: File) => {

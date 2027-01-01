@@ -1,6 +1,6 @@
 {
   "name": "linref",
-  "version": "1.4.2",
+  "version": "1.5.0",
   "description": "Lightweight reference image viewer for artists (PureRef alternative)",
   "main": "dist-electron/main.js",
   "scripts": {
@@ -26,6 +26,14 @@
       "dist-electron/**/*",
       "assets/icons/**/*",
       "package.json"
+    ],
+    "fileAssociations": [
+      {
+        "ext": "lref",
+        "name": "linRef Project",
+        "description": "linRef Reference Board Project",
+        "role": "Editor"
+      }
     ],
     "mac": {
       "icon": "assets/icons/icon.icns",

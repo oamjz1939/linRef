@@ -76,6 +76,27 @@ export function onRequestSaveAndClose(callback: () => void): () => void {
   return () => {};
 }
 
+export async function consumePendingOpenFile(): Promise<string | null> {
+  if (window.electronAPI && typeof window.electronAPI.consumePendingOpenFile === 'function') {
+    return window.electronAPI.consumePendingOpenFile();
+  }
+  return null;
+}
+
+export function onOpenProjectFile(callback: (filePath: string) => void): () => void {
+  if (window.electronAPI && typeof window.electronAPI.onOpenProjectFile === 'function') {
+    return window.electronAPI.onOpenProjectFile(callback);
+  }
+  return () => {};
+}
+
+export function onRequestSaveAndOpen(callback: (filePath: string) => void): () => void {
+  if (window.electronAPI && typeof window.electronAPI.onRequestSaveAndOpen === 'function') {
+    return window.electronAPI.onRequestSaveAndOpen(callback);
+  }
+  return () => {};
+}
+
 function dataUrlToBlob(dataUrl: string): Blob {
   const parts = dataUrl.split(',');
   const mimeMatch = parts[0]?.match(/:(.*?);/);
@@ -278,6 +299,9 @@ export const platformBridge = {
   forceCloseWindow,
   setDocumentDirty,
   onRequestSaveAndClose,
+  consumePendingOpenFile,
+  onOpenProjectFile,
+  onRequestSaveAndOpen,
   copyImageToClipboard,
   readImageFromClipboard,
   saveProjectFile,

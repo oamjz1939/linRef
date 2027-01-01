@@ -30,6 +30,9 @@ export interface ElectronAPI {
   setDocumentDirty: (dirty: boolean) => Promise<boolean>;
   forceCloseWindow: () => Promise<void>;
   onRequestSaveAndClose: (callback: () => void) => () => void;
+  consumePendingOpenFile: () => Promise<string | null>;
+  onOpenProjectFile: (callback: (filePath: string) => void) => () => void;
+  onRequestSaveAndOpen: (callback: (filePath: string) => void) => () => void;
   getPathForFile: (file: File) => string;
 }
 

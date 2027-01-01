@@ -493,6 +493,9 @@ describe('projectArchive (.lref roundtrip)', () => {
     expect(typeof platformBridge.readImageFromClipboard).toBe('function');
     expect(typeof platformBridge.saveProjectFile).toBe('function');
     expect(typeof platformBridge.openProjectFile).toBe('function');
+    expect(typeof platformBridge.consumePendingOpenFile).toBe('function');
+    expect(typeof platformBridge.onOpenProjectFile).toBe('function');
+    expect(typeof platformBridge.onRequestSaveAndOpen).toBe('function');
     // Redundant aliases should not exist on platformBridge object
     expect((platformBridge as any).writeClipboardImage).toBeUndefined();
     expect((platformBridge as any).readClipboardImage).toBeUndefined();
