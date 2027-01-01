@@ -243,6 +243,13 @@ describe('layoutAndSnap', () => {
     // Aspect ratios preserved (box1 is 2:1, box2 is 1:1)
     expect(box1.width / box1.height).toBeCloseTo(2, 1);
     expect(box2.width / box2.height).toBeCloseTo(1, 1);
+    expect(box2.x - (box1.x + box1.width)).toBe(20);
+
+    // Default gap is 12px
+    const defaultLayout = computeGridLayout(nodes);
+    const defaultBox1 = defaultLayout.get('1')!;
+    const defaultBox2 = defaultLayout.get('2')!;
+    expect(defaultBox2.x - (defaultBox1.x + defaultBox1.width)).toBe(12);
   });
 
   it('computeFitViewport centers all nodes inside viewport bounds', () => {
@@ -553,9 +560,15 @@ describe('canvasExporter & native context menu', () => {
     expect(layout!.clamped).toBe(false);
   });
 
-  it('formatExportPngFilename formats exact local timestamp as filename', () => {
+  it('formatExportPngFilename formats project name and exact local timestamp as filename', () => {
     const sampleDate = new Date(2026, 11, 12, 9, 5, 3);
-    expect(formatExportPngFilename(sampleDate)).toBe('2026-12-12_09-05-03.png');
+    expect(formatExportPngFilename(sampleDate)).toBe('untitled_2026-12-12_09-05-03.png');
+    expect(formatExportPngFilename(sampleDate, '/Users/demo/角色参考.lref')).toBe(
+      '角色参考_2026-12-12_09-05-03.png'
+    );
+    expect(formatExportPngFilename(sampleDate, 'C:\\projects\\MyBoard.LREF')).toBe(
+      'MyBoard_2026-12-12_09-05-03.png'
+    );
   });
 
   it('computeExportLayout accounts for rotation and crop when calculating density', () => {

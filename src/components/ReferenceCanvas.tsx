@@ -956,13 +956,16 @@ export const ReferenceCanvas: React.FC<ReferenceCanvasProps> = ({
           }}
         >
           <div style={{ fontSize: 16, fontWeight: 700, color: '#d4d4d8', marginBottom: 8 }}>
-            linRef 绘画参考画布
+            linRef
           </div>
           <div style={{ fontSize: 12.5, lineHeight: 1.8, color: '#a1a1aa' }}>
-            <div>• 直接拖拽本地图片或 <code style={{ color: '#38bdf8' }}>.lref</code> 工程文件进入窗口</div>
-            <div>• 按 <code style={{ color: '#38bdf8' }}>Cmd/Ctrl + V</code> 直接粘贴剪贴板参考图</div>
-            <div>• 按 <code style={{ color: '#38bdf8' }}>T</code> 或双击空白处新建文字便签</div>
-            <div>• 按 <code style={{ color: '#38bdf8' }}>?</code> 查看全部单键工作流快捷键</div>
+            <div>
+              拖入图片 / <code style={{ color: '#38bdf8' }}>.lref</code>，或粘贴 (
+              <code style={{ color: '#38bdf8' }}>Cmd/Ctrl + V</code>)
+            </div>
+            <div>
+              按 <code style={{ color: '#38bdf8' }}>?</code> 查看快捷键
+            </div>
           </div>
         </div>
       )}

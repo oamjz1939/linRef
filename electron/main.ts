@@ -44,6 +44,7 @@ function createWindow(): void {
     titleBarStyle: isMac ? 'hiddenInset' : 'default',
     trafficLightPosition: isMac ? { x: 14, y: 14 } : undefined,
     autoHideMenuBar: true,
+    alwaysOnTop: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -51,6 +52,8 @@ function createWindow(): void {
       sandbox: false
     }
   });
+
+  mainWindow.setAlwaysOnTop(true, 'floating');
 
   const devServerUrl = process.env.VITE_DEV_SERVER_URL;
   if (devServerUrl) {

@@ -78,7 +78,7 @@ export function useCanvasStore() {
   const [croppingNodeId, setCroppingNodeId] = useState<string | null>(null);
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
   const [canvasLocked, setCanvasLocked] = useState<boolean>(false);
-  const [alwaysOnTop, setAlwaysOnTop] = useState<boolean>(false);
+  const [alwaysOnTop, setAlwaysOnTop] = useState<boolean>(true);
   const [noteFontSize, setNoteFontSize] = useState<number>(() => readPersistedNoteFontSize());
   const [isDirty, setIsDirty] = useState<boolean>(false);
   const [viewport, setViewport] = useState<ViewportState>({

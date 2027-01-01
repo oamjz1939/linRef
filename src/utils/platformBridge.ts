@@ -30,7 +30,7 @@ export async function getAlwaysOnTop(): Promise<boolean> {
   if (window.electronAPI) {
     return window.electronAPI.getAlwaysOnTop();
   }
-  return false;
+  return true;
 }
 
 export async function minimizeWindow(): Promise<void> {

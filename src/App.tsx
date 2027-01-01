@@ -102,6 +102,7 @@ export const App: React.FC = () => {
   const [showColorCurvePanel, setShowColorCurvePanel] = useState(false);
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
   const [currentProjectPath, setCurrentProjectPath] = useState<string | undefined>(undefined);
+  const [currentProjectName, setCurrentProjectName] = useState<string | undefined>(undefined);
 
   const [contextMenuState, setContextMenuState] = useState<{
     x: number;
@@ -334,8 +335,11 @@ export const App: React.FC = () => {
       const bytes = await exportProjectToLref(nodes, viewport, canvasLocked, noteFontSize);
       const res = await saveProjectFile(bytes, currentProjectPath);
       if (res.saved) {
-        if (res.filePath && isAbsolutePath(res.filePath)) {
-          setCurrentProjectPath(res.filePath);
+        if (res.filePath) {
+          setCurrentProjectName(res.filePath);
+          if (isAbsolutePath(res.filePath)) {
+            setCurrentProjectPath(res.filePath);
+          }
         }
         setIsDirty(false);
         showToast('工程已保存 (.lref)');
@@ -392,10 +396,16 @@ export const App: React.FC = () => {
       if (res.canceled || !res.data) return;
       const loaded = await importProjectFromLref(res.data);
       loadProjectState(loaded);
-      if (res.filePath && isAbsolutePath(res.filePath)) {
-        setCurrentProjectPath(res.filePath);
+      if (res.filePath) {
+        setCurrentProjectName(res.filePath);
+        if (isAbsolutePath(res.filePath)) {
+          setCurrentProjectPath(res.filePath);
+        } else {
+          setCurrentProjectPath(undefined);
+        }
       } else {
         setCurrentProjectPath(undefined);
+        setCurrentProjectName(undefined);
       }
       showToast('已加载工程文件');
     } catch (err: unknown) {
@@ -414,7 +424,10 @@ export const App: React.FC = () => {
     try {
       showToast('正在渲染导出 PNG...');
       const exported = await exportCanvasToPngBytes(nodes);
-      const defaultFileName = formatExportPngFilename();
+      const defaultFileName = formatExportPngFilename(
+        new Date(),
+        currentProjectName ?? currentProjectPath
+      );
       const res = await savePngFile(exported.bytes, defaultFileName);
       if (res.saved) {
         if (exported.clamped) {
@@ -430,7 +443,7 @@ export const App: React.FC = () => {
       const msg = err instanceof Error ? err.message : String(err);
       showToast(`导出 PNG 失败: ${msg}`);
     }
-  }, [nodes, showToast]);
+  }, [nodes, currentProjectName, currentProjectPath, showToast]);
 
   // Open context menu (native OS menu in Electron, HTML fallback in browser)
   const handleOpenContextMenu = useCallback(
@@ -633,8 +646,10 @@ export const App: React.FC = () => {
         const diskPath = getPathForFile(lrefFile);
         if (isAbsolutePath(diskPath)) {
           setCurrentProjectPath(diskPath);
+          setCurrentProjectName(diskPath);
         } else {
           setCurrentProjectPath(undefined);
+          setCurrentProjectName(lrefFile.name);
         }
         showToast(`已打开工程: ${lrefFile.name}`);
       } catch (err: unknown) {

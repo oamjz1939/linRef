@@ -15,9 +15,26 @@ export const MAX_EXPORT_CANVAS_SIDE = 16384;
 export const MAX_EXPORT_CANVAS_PIXELS = 200_000_000;
 
 /**
- * 按本地精确时间生成默认导出文件名（如 2026-12-12_10-37-01.png）。
+ * 从工程文件路径或名称中提取项目名称（不含 .lref 扩展名），为空时回退为 untitled。
  */
-export function formatExportPngFilename(date: Date = new Date()): string {
+export function extractProjectName(projectPathOrName?: string): string {
+  if (!projectPathOrName) return 'untitled';
+  const trimmed = projectPathOrName.trim();
+  if (!trimmed) return 'untitled';
+  const segments = trimmed.split(/[\\/]/).filter(Boolean);
+  const baseName = segments[segments.length - 1] || '';
+  const withoutExt = baseName.replace(/\.lref$/i, '').trim();
+  const sanitized = withoutExt.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').trim();
+  return sanitized || 'untitled';
+}
+
+/**
+ * 按项目名称和本地精确时间生成默认导出文件名（如 myProject_2026-12-12_10-37-01.png）。
+ */
+export function formatExportPngFilename(
+  date: Date = new Date(),
+  projectPathOrName?: string
+): string {
   const pad2 = (n: number) => String(n).padStart(2, '0');
   const year = date.getFullYear();
   const month = pad2(date.getMonth() + 1);
@@ -25,7 +42,8 @@ export function formatExportPngFilename(date: Date = new Date()): string {
   const hours = pad2(date.getHours());
   const minutes = pad2(date.getMinutes());
   const seconds = pad2(date.getSeconds());
-  return `${year}-${month}-${day}_${hours}-${minutes}-${seconds}.png`;
+  const projectName = extractProjectName(projectPathOrName);
+  return `${projectName}_${year}-${month}-${day}_${hours}-${minutes}-${seconds}.png`;
 }
 
 export interface ExportLayout {

@@ -116,7 +116,7 @@ export function computeGridLayout(
   const result = new Map<string, { x: number; y: number; width: number; height: number }>();
   if (nodes.length === 0) return result;
 
-  const gap = options?.gap ?? 24;
+  const gap = options?.gap ?? 12;
 
   // Compute current bounding box center if targetCenter is not provided
   let minX = Infinity;
