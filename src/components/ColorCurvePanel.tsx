@@ -262,7 +262,7 @@ export const ColorCurvePanel: React.FC<ColorCurvePanelProps> = ({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden' }}>
-          <Sliders size={14} color="#b0bce0" />
+          <Sliders size={14} color="#c0a0e0" />
           <span
             style={{
               fontWeight: 600,
@@ -305,16 +305,16 @@ export const ColorCurvePanel: React.FC<ColorCurvePanelProps> = ({
             justifyContent: 'space-between',
             padding: '8px 10px',
             backgroundColor: adjustments.grayscale
-              ? 'rgba(176, 188, 224, 0.14)'
+              ? 'rgba(192, 160, 224, 0.14)'
               : 'rgba(39, 39, 42, 0.6)',
             border: adjustments.grayscale
-              ? '1px solid rgba(176, 188, 224, 0.48)'
+              ? '1px solid rgba(192, 160, 224, 0.48)'
               : '1px solid rgba(63, 63, 70, 0.5)',
             borderRadius: 8
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-            <Eye size={14} color={adjustments.grayscale ? '#b0bce0' : '#a1a1aa'} />
+            <Eye size={14} color={adjustments.grayscale ? '#c0a0e0' : '#a1a1aa'} />
             <div>
               <div style={{ fontWeight: 600 }}>一键黑白观察 (B)</div>
               <div style={{ fontSize: 11, color: '#a1a1aa' }}>单图灰阶素描关系检查</div>
@@ -330,7 +330,7 @@ export const ColorCurvePanel: React.FC<ColorCurvePanelProps> = ({
               fontWeight: 600,
               fontSize: 11.5,
               cursor: 'pointer',
-              backgroundColor: adjustments.grayscale ? '#5f6b91' : '#3f3f46',
+              backgroundColor: adjustments.grayscale ? '#7b5ea7' : '#3f3f46',
               color: '#ffffff',
               whiteSpace: 'nowrap',
               flexShrink: 0
@@ -416,7 +416,7 @@ export const ColorCurvePanel: React.FC<ColorCurvePanelProps> = ({
               <path
                 d={curveSvgPath}
                 fill="none"
-                stroke="#b0bce0"
+                stroke="#c0a0e0"
                 strokeWidth="2.2"
                 strokeLinecap="round"
               />
@@ -432,7 +432,7 @@ export const ColorCurvePanel: React.FC<ColorCurvePanelProps> = ({
                     cx={cx}
                     cy={cy}
                     r={draggingPointIndex === idx ? 6 : 4.5}
-                    fill={isEndpoint ? '#f4f4f5' : '#b0bce0'}
+                    fill={isEndpoint ? '#f4f4f5' : '#c0a0e0'}
                     stroke="#16151b"
                     strokeWidth="1.5"
                     style={{ cursor: 'pointer' }}
@@ -703,7 +703,7 @@ const SliderRow: React.FC<SliderRowProps> = ({
         <span
           style={{
             fontVariantNumeric: 'tabular-nums',
-            color: value !== defaultValue ? '#b0bce0' : '#a1a1aa'
+            color: value !== defaultValue ? '#c0a0e0' : '#a1a1aa'
           }}
         >
           {formatValue ? formatValue(value) : value}
@@ -719,7 +719,7 @@ const SliderRow: React.FC<SliderRowProps> = ({
         onDoubleClick={() => onChange(defaultValue)}
         style={{
           width: '100%',
-          accentColor: '#b0bce0',
+          accentColor: '#c0a0e0',
           cursor: 'pointer',
           height: 4
         }}

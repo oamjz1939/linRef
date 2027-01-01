@@ -232,7 +232,7 @@ function drawTextNoteNode(
   ctx.save();
 
   drawRoundedRectPath(ctx, node.x, node.y, node.width, node.height, 8);
-  ctx.fillStyle = node.backgroundColor || 'rgba(29, 33, 46, 0.90)';
+  ctx.fillStyle = node.backgroundColor || 'rgba(34, 30, 44, 0.90)';
   ctx.fill();
   ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
   ctx.lineWidth = 1;

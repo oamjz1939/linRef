@@ -650,7 +650,7 @@ const MenuItem: React.FC<MenuItemProps> = ({
           : danger
           ? '#f87171'
           : checked
-          ? '#b0bce0'
+          ? '#c0a0e0'
           : '#e4e4e7',
         cursor: disabled ? 'not-allowed' : 'pointer',
         fontSize: 12.5,
@@ -666,7 +666,7 @@ const MenuItem: React.FC<MenuItemProps> = ({
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        {checked && <Check size={13} color="#b0bce0" />}
+        {checked && <Check size={13} color="#c0a0e0" />}
         {shortcut && (
           <span
             style={{

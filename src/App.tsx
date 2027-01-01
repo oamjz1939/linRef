@@ -1111,7 +1111,7 @@ export const App: React.FC = () => {
             padding: '7px 16px',
             backgroundColor: 'rgba(24, 22, 30, 0.92)',
             backdropFilter: 'blur(10px)',
-            border: '1px solid rgba(176, 188, 224, 0.45)',
+            border: '1px solid rgba(192, 160, 224, 0.45)',
             borderRadius: 999,
             color: '#f4f4f5',
             fontSize: 12.5,

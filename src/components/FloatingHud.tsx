@@ -218,7 +218,7 @@ export const FloatingHud: React.FC<FloatingHudProps> = ({
                       backgroundColor: '#27272a',
                       border: '1px solid #3f3f46',
                       borderRadius: 5,
-                      color: '#b0bce0',
+                      color: '#c0a0e0',
                       fontFamily: 'monospace',
                       fontSize: 11.5,
                       whiteSpace: 'nowrap',

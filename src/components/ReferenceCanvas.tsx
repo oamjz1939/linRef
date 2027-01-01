@@ -189,7 +189,7 @@ const ImageNodeItem: React.FC<ImageNodeItemProps> = React.memo(
             y={0}
             width={drawWidth}
             height={drawHeight}
-            stroke="#b0bce0"
+            stroke="#c0a0e0"
             strokeWidth={strokeWidth}
             listening={false}
           />
@@ -865,9 +865,9 @@ export const ReferenceCanvas: React.FC<ReferenceCanvasProps> = ({
                   y={0}
                   width={node.width}
                   height={node.height}
-                  fill={node.backgroundColor || 'rgba(29, 33, 46, 0.90)'}
+                  fill={node.backgroundColor || 'rgba(34, 30, 44, 0.90)'}
                   cornerRadius={8}
-                  stroke={isSelected ? '#b0bce0' : 'rgba(148, 163, 184, 0.35)'}
+                  stroke={isSelected ? '#c0a0e0' : 'rgba(148, 163, 184, 0.35)'}
                   strokeWidth={isSelected ? strokeWidth : 1 / Math.max(0.1, viewport.scale)}
                 />
                 {!isEditing && (
@@ -899,7 +899,7 @@ export const ReferenceCanvas: React.FC<ReferenceCanvasProps> = ({
               <Line
                 key={`snap-${idx}`}
                 points={points}
-                stroke="#b0bce0"
+                stroke="#c0a0e0"
                 strokeWidth={1.5 / Math.max(0.1, viewport.scale)}
                 dash={[6 / Math.max(0.1, viewport.scale), 4 / Math.max(0.1, viewport.scale)]}
                 listening={false}
@@ -914,8 +914,8 @@ export const ReferenceCanvas: React.FC<ReferenceCanvasProps> = ({
               y={Math.min(selectionBox.startY, selectionBox.currentY)}
               width={Math.abs(selectionBox.currentX - selectionBox.startX)}
               height={Math.abs(selectionBox.currentY - selectionBox.startY)}
-              fill="rgba(176, 188, 224, 0.12)"
-              stroke="#b0bce0"
+              fill="rgba(192, 160, 224, 0.12)"
+              stroke="#c0a0e0"
               strokeWidth={1 / Math.max(0.1, viewport.scale)}
               listening={false}
             />
@@ -941,9 +941,9 @@ export const ReferenceCanvas: React.FC<ReferenceCanvasProps> = ({
                     'bottom-center'
                   ]
             }
-            borderStroke="#b0bce0"
+            borderStroke="#c0a0e0"
             anchorStroke="#16151b"
-            anchorFill="#b0bce0"
+            anchorFill="#c0a0e0"
             anchorSize={8}
             anchorCornerRadius={2}
             onTransformStart={handleNodeTransformStart}
@@ -981,11 +981,11 @@ export const ReferenceCanvas: React.FC<ReferenceCanvasProps> = ({
           </div>
           <div style={{ fontSize: 12.5, lineHeight: 1.8, color: '#a1a1aa' }}>
             <div>
-              拖入图片 / <code style={{ color: '#b0bce0' }}>.lref</code>，或粘贴 (
-              <code style={{ color: '#b0bce0' }}>Cmd/Ctrl + V</code>)
+              拖入图片 / <code style={{ color: '#c0a0e0' }}>.lref</code>，或粘贴 (
+              <code style={{ color: '#c0a0e0' }}>Cmd/Ctrl + V</code>)
             </div>
             <div>
-              按 <code style={{ color: '#b0bce0' }}>?</code> 查看快捷键
+              按 <code style={{ color: '#c0a0e0' }}>?</code> 查看快捷键
             </div>
           </div>
         </div>
@@ -1017,8 +1017,8 @@ export const ReferenceCanvas: React.FC<ReferenceCanvasProps> = ({
             fontSize: `${(editingTextNode.fontSize || 16) * viewport.scale}px`,
             lineHeight: 1.4,
             color: editingTextNode.color || '#f3f4f6',
-            backgroundColor: editingTextNode.backgroundColor || 'rgba(29, 33, 46, 0.96)',
-            border: '2px solid #b0bce0',
+            backgroundColor: editingTextNode.backgroundColor || 'rgba(34, 30, 44, 0.96)',
+            border: '2px solid #c0a0e0',
             borderRadius: `${8 * viewport.scale}px`,
             outline: 'none',
             resize: 'none',

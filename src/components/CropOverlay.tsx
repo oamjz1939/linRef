@@ -264,7 +264,7 @@ export const CropOverlay: React.FC<CropOverlayProps> = ({
           top: cropBoxTop,
           width: cropBoxWidth,
           height: cropBoxHeight,
-          border: '2px solid #b0bce0',
+          border: '2px solid #c0a0e0',
           boxShadow: '0 0 0 9999px rgba(9, 9, 11, 0.62)',
           cursor: 'move',
           touchAction: 'none'
@@ -342,7 +342,7 @@ export const CropOverlay: React.FC<CropOverlayProps> = ({
               position: 'absolute',
               width: 12,
               height: 12,
-              backgroundColor: '#b0bce0',
+              backgroundColor: '#c0a0e0',
               border: '2px solid #16151b',
               borderRadius: 3,
               cursor: item.cursor,
@@ -392,7 +392,7 @@ export const CropOverlay: React.FC<CropOverlayProps> = ({
             flexShrink: 0
           }}
         >
-          <Crop size={14} color="#b0bce0" style={{ flexShrink: 0 }} />
+          <Crop size={14} color="#c0a0e0" style={{ flexShrink: 0 }} />
           {!isIconOnly && (
             <span style={{ fontWeight: 600, color: '#e4e4e7' }}>剪裁</span>
           )}
@@ -414,7 +414,7 @@ export const CropOverlay: React.FC<CropOverlayProps> = ({
             padding: isIconOnly ? '6px 8px' : '5px 11px',
             borderRadius: 7,
             border: 'none',
-            backgroundColor: '#5f6b91',
+            backgroundColor: '#7b5ea7',
             color: '#ffffff',
             fontWeight: 600,
             fontSize: 12,
