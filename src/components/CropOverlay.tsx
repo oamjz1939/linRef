@@ -51,6 +51,19 @@ export const CropOverlay: React.FC<CropOverlayProps> = ({
   const [internalCrop, setInternalCrop] = useState<NormalizedCrop>(
     controlledCrop ?? node.crop ?? DEFAULT_CROP
   );
+  const [windowWidth, setWindowWidth] = useState<number>(() =>
+    typeof window !== 'undefined' ? window.innerWidth : 1280
+  );
+
+  useEffect(() => {
+    const handleResize = () => {
+      setWindowWidth(window.innerWidth);
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  const isIconOnly = windowWidth < 540;
 
   useEffect(() => {
     if (controlledCrop) {
@@ -352,12 +365,11 @@ export const CropOverlay: React.FC<CropOverlayProps> = ({
           width: 'max-content',
           maxWidth: 'calc(100vw - 24px)',
           display: 'flex',
-          flexWrap: 'wrap',
+          flexWrap: 'nowrap',
           alignItems: 'center',
           justifyContent: 'center',
-          rowGap: 6,
-          columnGap: 8,
-          padding: '8px 12px',
+          gap: isIconOnly ? 6 : 8,
+          padding: isIconOnly ? '6px 10px' : '7px 12px',
           backgroundColor: 'rgba(24, 24, 27, 0.95)',
           backdropFilter: 'blur(14px)',
           border: '1px solid rgba(63, 63, 70, 0.85)',
@@ -368,6 +380,7 @@ export const CropOverlay: React.FC<CropOverlayProps> = ({
         }}
       >
         <div
+          title="当前裁切比例"
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -380,7 +393,9 @@ export const CropOverlay: React.FC<CropOverlayProps> = ({
           }}
         >
           <Crop size={14} color="#38bdf8" style={{ flexShrink: 0 }} />
-          <span style={{ fontWeight: 600, color: '#e4e4e7' }}>剪裁图片</span>
+          {!isIconOnly && (
+            <span style={{ fontWeight: 600, color: '#e4e4e7' }}>剪裁</span>
+          )}
           <span style={{ fontSize: 11, fontVariantNumeric: 'tabular-nums' }}>
             {Math.round(crop.width * 100)}% × {Math.round(crop.height * 100)}%
           </span>
@@ -388,12 +403,15 @@ export const CropOverlay: React.FC<CropOverlayProps> = ({
 
         <button
           type="button"
+          title="确认裁切 (Enter)"
+          aria-label="确认裁切"
           onClick={() => onConfirm(crop)}
           style={{
             display: 'flex',
             alignItems: 'center',
+            justifyContent: 'center',
             gap: 5,
-            padding: '5px 12px',
+            padding: isIconOnly ? '6px 8px' : '5px 11px',
             borderRadius: 7,
             border: 'none',
             backgroundColor: '#0284c7',
@@ -406,17 +424,20 @@ export const CropOverlay: React.FC<CropOverlayProps> = ({
           }}
         >
           <Check size={14} style={{ flexShrink: 0 }} />
-          确认裁切 (Enter)
+          {!isIconOnly && '确认'}
         </button>
 
         <button
           type="button"
+          title="重置原图"
+          aria-label="重置原图"
           onClick={handleReset}
           style={{
             display: 'flex',
             alignItems: 'center',
+            justifyContent: 'center',
             gap: 5,
-            padding: '5px 10px',
+            padding: isIconOnly ? '6px 8px' : '5px 10px',
             borderRadius: 7,
             border: '1px solid #3f3f46',
             backgroundColor: '#27272a',
@@ -428,17 +449,20 @@ export const CropOverlay: React.FC<CropOverlayProps> = ({
           }}
         >
           <RotateCcw size={13} style={{ flexShrink: 0 }} />
-          重置原图
+          {!isIconOnly && '重置'}
         </button>
 
         <button
           type="button"
+          title="取消 (Esc)"
+          aria-label="取消"
           onClick={onCancel}
           style={{
             display: 'flex',
             alignItems: 'center',
+            justifyContent: 'center',
             gap: 5,
-            padding: '5px 10px',
+            padding: isIconOnly ? '6px 8px' : '5px 10px',
             borderRadius: 7,
             border: '1px solid #3f3f46',
             backgroundColor: 'transparent',
@@ -450,7 +474,7 @@ export const CropOverlay: React.FC<CropOverlayProps> = ({
           }}
         >
           <X size={14} style={{ flexShrink: 0 }} />
-          取消 (Esc)
+          {!isIconOnly && '取消'}
         </button>
       </div>
     </div>

@@ -140,7 +140,7 @@ export async function exportProjectToLref(
 
   const now = new Date().toISOString();
   const meta: ProjectFileMeta = {
-    version: '1.5.3',
+    version: '1.5.4',
     createdAt: now,
     updatedAt: now,
     viewport,
