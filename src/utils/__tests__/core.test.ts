@@ -15,7 +15,8 @@ import {
 import {
   computeSnapPosition,
   computeGridLayout,
-  computeFitViewport
+  computeFitViewport,
+  isStrictDoubleClick
 } from '../layoutAndSnap';
 import {
   exportProjectToLref,
@@ -274,6 +275,36 @@ describe('layoutAndSnap', () => {
     // Center of node (300, 200) mapped to screen center (500, 400)
     expect(300 * vp.scale + vp.x).toBeCloseTo(500, 2);
     expect(200 * vp.scale + vp.y).toBeCloseTo(400, 2);
+  });
+
+  it('isStrictDoubleClick requires <= 300ms interval and <= 7px travel on the same target', () => {
+    const first = { targetId: 'txt_1', time: 1000, clientX: 100, clientY: 100 };
+
+    // Valid double-click within 300ms and 7px
+    expect(
+      isStrictDoubleClick(first, { targetId: 'txt_1', time: 1300, clientX: 107, clientY: 100 })
+    ).toBe(true);
+    expect(
+      isStrictDoubleClick(first, { targetId: 'txt_1', time: 1200, clientX: 104, clientY: 105 })
+    ).toBe(true);
+
+    // Exceeds 300ms interval
+    expect(
+      isStrictDoubleClick(first, { targetId: 'txt_1', time: 1301, clientX: 100, clientY: 100 })
+    ).toBe(false);
+
+    // Exceeds 7px distance
+    expect(
+      isStrictDoubleClick(first, { targetId: 'txt_1', time: 1150, clientX: 108, clientY: 100 })
+    ).toBe(false);
+    expect(
+      isStrictDoubleClick(first, { targetId: 'txt_1', time: 1150, clientX: 105, clientY: 105 })
+    ).toBe(false);
+
+    // Different target
+    expect(
+      isStrictDoubleClick(first, { targetId: 'txt_2', time: 1100, clientX: 100, clientY: 100 })
+    ).toBe(false);
   });
 });
 

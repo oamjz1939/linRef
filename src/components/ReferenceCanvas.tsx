@@ -23,7 +23,11 @@ import {
   renderOrientedUncroppedImage,
   renderProcessedImage
 } from '../utils/imageProcessor';
-import { computeSnapPosition } from '../utils/layoutAndSnap';
+import {
+  ClickRecord,
+  computeSnapPosition,
+  isStrictDoubleClick
+} from '../utils/layoutAndSnap';
 
 export interface ReferenceCanvasProps {
   nodes: CanvasNode[];
@@ -40,7 +44,6 @@ export interface ReferenceCanvasProps {
     updates: Map<string, Partial<Pick<CanvasNode, 'x' | 'y' | 'width' | 'height' | 'zIndex'>>>
   ) => void;
   onRecordSnapshotBeforeDrag: (snapshot: CanvasNode[]) => void;
-  onCreateTextNote: (worldPos: Point) => void;
   onStartEditText: (nodeId: string | null) => void;
   onUpdateTextNode: (
     nodeId: string,
@@ -209,7 +212,6 @@ export const ReferenceCanvas: React.FC<ReferenceCanvasProps> = ({
   onChangeViewport,
   onUpdateNodesTransient,
   onRecordSnapshotBeforeDrag,
-  onCreateTextNote,
   onStartEditText,
   onUpdateTextNode,
   onOpenContextMenu,
@@ -255,6 +257,7 @@ export const ReferenceCanvas: React.FC<ReferenceCanvasProps> = ({
     initialNodes: CanvasNode[];
     startPositions: Map<string, { x: number; y: number; width: number; height: number }>;
   } | null>(null);
+  const lastTextClickRef = useRef<ClickRecord | null>(null);
 
   const registerShapeRef = useCallback((id: string, ref: Konva.Node | null) => {
     if (ref) {
@@ -455,6 +458,7 @@ export const ReferenceCanvas: React.FC<ReferenceCanvasProps> = ({
       !spacePressed &&
       !xZoomPressed
     ) {
+      lastTextClickRef.current = null;
       if (editingTextId) {
         onStartEditText(null);
       }
@@ -508,14 +512,6 @@ export const ReferenceCanvas: React.FC<ReferenceCanvasProps> = ({
     setSelectionBox(null);
   };
 
-  const handleStageDblClick = (e: Konva.KonvaEventObject<MouseEvent>) => {
-    if (canvasLocked || croppingNodeId || spacePressed || xZoomPressed) return;
-    if (e.target === e.target.getStage()) {
-      const worldPt = screenToWorld(e.evt.clientX, e.evt.clientY, viewport, windowSize.width);
-      onCreateTextNote(worldPt);
-    }
-  };
-
   const handleStageContextMenu = (e: Konva.KonvaEventObject<PointerEvent>) => {
     e.evt.preventDefault();
     if (e.target === e.target.getStage()) {
@@ -527,8 +523,10 @@ export const ReferenceCanvas: React.FC<ReferenceCanvasProps> = ({
     (e: Konva.KonvaEventObject<MouseEvent | TouchEvent | Event>, node: CanvasNode) => {
       if (spacePressed || xZoomPressed) return;
       e.cancelBubble = true;
-      const isShift = Boolean((e.evt as MouseEvent).shiftKey);
+      const mouseEvt = e.evt as MouseEvent;
+      const isShift = Boolean(mouseEvt.shiftKey);
       if (isShift) {
+        lastTextClickRef.current = null;
         if (selectedSet.has(node.id)) {
           onSelectIds(selectedIds.filter((id) => id !== node.id));
         } else {
@@ -541,9 +539,37 @@ export const ReferenceCanvas: React.FC<ReferenceCanvasProps> = ({
         if (onBringToFront) {
           onBringToFront([node.id]);
         }
+
+        const isPrimaryClick =
+          typeof mouseEvt.button !== 'number' || mouseEvt.button === 0;
+        if (node.type === 'text' && !canvasLocked && isPrimaryClick) {
+          const currentClick: ClickRecord = {
+            targetId: node.id,
+            time: Date.now(),
+            clientX: mouseEvt.clientX ?? 0,
+            clientY: mouseEvt.clientY ?? 0
+          };
+          if (isStrictDoubleClick(lastTextClickRef.current, currentClick)) {
+            lastTextClickRef.current = null;
+            onStartEditText(node.id);
+          } else {
+            lastTextClickRef.current = currentClick;
+          }
+        } else {
+          lastTextClickRef.current = null;
+        }
       }
     },
-    [spacePressed, xZoomPressed, selectedSet, selectedIds, onSelectIds, onBringToFront]
+    [
+      spacePressed,
+      xZoomPressed,
+      canvasLocked,
+      selectedSet,
+      selectedIds,
+      onSelectIds,
+      onBringToFront,
+      onStartEditText
+    ]
   );
 
   const handleImageContextMenu = useCallback(
@@ -560,6 +586,7 @@ export const ReferenceCanvas: React.FC<ReferenceCanvasProps> = ({
 
   const handleNodeDragStart = useCallback(
     (e: Konva.KonvaEventObject<DragEvent>, node: CanvasNode) => {
+      lastTextClickRef.current = null;
       if (canvasLocked || spacePressed || xZoomPressed) {
         e.target.stopDrag();
         return;
@@ -779,7 +806,6 @@ export const ReferenceCanvas: React.FC<ReferenceCanvasProps> = ({
         onMouseDown={handleStageMouseDown}
         onMouseMove={handleStageMouseMove}
         onMouseUp={handleStageMouseUp}
-        onDblClick={handleStageDblClick}
         onContextMenu={handleStageContextMenu}
       >
         <Layer>
@@ -821,12 +847,6 @@ export const ReferenceCanvas: React.FC<ReferenceCanvasProps> = ({
                 draggable={!canvasLocked && nodeInteractive && !isEditing}
                 onClick={(e) => handleNodeClick(e, node)}
                 onTap={(e) => handleNodeClick(e, node)}
-                onDblClick={(e) => {
-                  e.cancelBubble = true;
-                  if (!canvasLocked) {
-                    onStartEditText(node.id);
-                  }
-                }}
                 onContextMenu={(e) => {
                   e.evt.preventDefault();
                   e.cancelBubble = true;

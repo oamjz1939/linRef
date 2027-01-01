@@ -971,7 +971,6 @@ export const App: React.FC = () => {
         onChangeViewport={setViewport}
         onUpdateNodesTransient={updateNodesTransient}
         onRecordSnapshotBeforeDrag={recordSnapshotForBeforeDrag}
-        onCreateTextNote={(worldPos) => handleCreateTextNote(worldPos)}
         onStartEditText={setEditingTextId}
         onUpdateTextNode={updateTextNode}
         onBringToFront={bringToFront}

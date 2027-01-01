@@ -1,5 +1,36 @@
 import { CanvasNode, Point, SnapLine, ViewportState } from '../types';
 
+export const DOUBLE_CLICK_MAX_INTERVAL_MS = 300;
+export const DOUBLE_CLICK_MAX_DISTANCE_PX = 7;
+
+export interface ClickRecord {
+  targetId: string;
+  time: number;
+  clientX: number;
+  clientY: number;
+}
+
+/**
+ * Determine whether two clicks on the same target qualify as a strict double-click
+ * within the allowed time interval (300ms) and pointer travel distance (7px).
+ */
+export function isStrictDoubleClick(
+  previous: ClickRecord | null,
+  current: ClickRecord,
+  maxIntervalMs = DOUBLE_CLICK_MAX_INTERVAL_MS,
+  maxDistancePx = DOUBLE_CLICK_MAX_DISTANCE_PX
+): boolean {
+  if (!previous) return false;
+  if (previous.targetId !== current.targetId) return false;
+  const elapsed = current.time - previous.time;
+  if (elapsed < 0 || elapsed > maxIntervalMs) return false;
+  const distance = Math.hypot(
+    current.clientX - previous.clientX,
+    current.clientY - previous.clientY
+  );
+  return distance <= maxDistancePx;
+}
+
 export interface Box {
   id: string;
   x: number;
