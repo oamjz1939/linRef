@@ -1,6 +1,6 @@
 {
   "name": "linref",
-  "version": "1.5.7",
+  "version": "1.5.8",
   "description": "Lightweight reference image viewer for artists (PureRef alternative)",
   "main": "dist-electron/main.js",
   "scripts": {

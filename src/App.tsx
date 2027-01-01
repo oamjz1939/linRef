@@ -1034,10 +1034,13 @@ export const App: React.FC = () => {
         position: 'relative'
       }}
     >
-      {/* Top Drag Region & Shortcuts Help Modal */}
+      {/* Top Drag Region, Status Indicator & Shortcuts Help Modal */}
       <FloatingHud
         showShortcutsModal={showShortcutsModal}
         onToggleShortcutsModal={setShowShortcutsModal}
+        canvasLocked={canvasLocked}
+        alwaysOnTop={alwaysOnTop}
+        isDirty={isDirty}
       />
 
       {/* Infinite Konva Reference Canvas */}

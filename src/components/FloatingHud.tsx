@@ -12,6 +12,12 @@ export interface FloatingHudProps {
   showShortcutsModal?: boolean;
   /** Callback when help modal visibility changes */
   onToggleShortcutsModal?: (show: boolean) => void;
+  /** Whether the canvas content is locked */
+  canvasLocked?: boolean;
+  /** Whether the window is pinned always on top */
+  alwaysOnTop?: boolean;
+  /** Whether the project has unsaved changes */
+  isDirty?: boolean;
 }
 
 interface ShortcutEntry {
@@ -42,7 +48,10 @@ const SHORTCUT_LIST: ShortcutEntry[] = [
 
 export const FloatingHud: React.FC<FloatingHudProps> = ({
   showShortcutsModal: controlledShowHelp,
-  onToggleShortcutsModal
+  onToggleShortcutsModal,
+  canvasLocked = false,
+  alwaysOnTop = false,
+  isDirty = false
 }) => {
   const [internalShowHelp, setInternalShowHelp] = useState(false);
   const isHelpOpen = controlledShowHelp ?? internalShowHelp;
@@ -73,6 +82,11 @@ export const FloatingHud: React.FC<FloatingHudProps> = ({
     isElectron() &&
     typeof navigator !== 'undefined' &&
     !/Mac/i.test(navigator.platform);
+
+  const statusLabels: string[] = [];
+  if (canvasLocked) statusLabels.push('L');
+  if (alwaysOnTop) statusLabels.push('P');
+  if (isDirty) statusLabels.push('已更改');
 
   return (
     <>
@@ -123,6 +137,35 @@ export const FloatingHud: React.FC<FloatingHudProps> = ({
             title="关闭窗口"
             onClick={() => closeWindow()}
           />
+        </div>
+      )}
+
+      {/* Bottom-left subtle persistent status indicator */}
+      {statusLabels.length > 0 && (
+        <div
+          aria-label="当前画布状态"
+          style={{
+            position: 'fixed',
+            left: 12,
+            bottom: 10,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            color: 'rgba(228, 228, 231, 0.38)',
+            fontSize: 11.5,
+            fontWeight: 500,
+            lineHeight: 1,
+            letterSpacing: '0.02em',
+            whiteSpace: 'nowrap',
+            pointerEvents: 'none',
+            userSelect: 'none',
+            WebkitUserSelect: 'none',
+            zIndex: 850
+          }}
+        >
+          {statusLabels.map((label) => (
+            <span key={label}>{label}</span>
+          ))}
         </div>
       )}
 
