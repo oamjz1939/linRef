@@ -204,6 +204,7 @@ export const FloatingHud: React.FC<FloatingHudProps> = ({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
+                    gap: 12,
                     padding: '6px 10px',
                     backgroundColor: 'rgba(39, 39, 42, 0.5)',
                     borderRadius: 7,
@@ -220,7 +221,8 @@ export const FloatingHud: React.FC<FloatingHudProps> = ({
                       color: '#38bdf8',
                       fontFamily: 'monospace',
                       fontSize: 11.5,
-                      whiteSpace: 'nowrap'
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0
                     }}
                   >
                     {item.keys}

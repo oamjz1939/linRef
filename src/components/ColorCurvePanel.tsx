@@ -230,6 +230,7 @@ export const ColorCurvePanel: React.FC<ColorCurvePanelProps> = ({
         left: panelPos.x,
         top: panelPos.y,
         width: 308,
+        maxWidth: 'calc(100vw - 16px)',
         maxHeight: 'calc(100vh - 80px)',
         overflowY: 'auto',
         backgroundColor: 'rgba(24, 24, 27, 0.94)',
@@ -330,7 +331,9 @@ export const ColorCurvePanel: React.FC<ColorCurvePanelProps> = ({
               fontSize: 11.5,
               cursor: 'pointer',
               backgroundColor: adjustments.grayscale ? '#0284c7' : '#3f3f46',
-              color: '#ffffff'
+              color: '#ffffff',
+              whiteSpace: 'nowrap',
+              flexShrink: 0
             }}
           >
             {adjustments.grayscale ? '已开启' : '关闭'}
@@ -608,7 +611,9 @@ export const ColorCurvePanel: React.FC<ColorCurvePanelProps> = ({
                 fontSize: 11.5,
                 cursor: 'pointer',
                 backgroundColor: adjustments.terminatorMode ? '#d97706' : '#3f3f46',
-                color: '#ffffff'
+                color: '#ffffff',
+                whiteSpace: 'nowrap',
+                flexShrink: 0
               }}
             >
               {adjustments.terminatorMode ? '已开启' : '关闭'}
@@ -645,10 +650,11 @@ export const ColorCurvePanel: React.FC<ColorCurvePanelProps> = ({
             color: '#e4e4e7',
             fontWeight: 600,
             fontSize: 12,
-            cursor: 'pointer'
+            cursor: 'pointer',
+            whiteSpace: 'nowrap'
           }}
         >
-          <RotateCcw size={13} />
+          <RotateCcw size={13} style={{ flexShrink: 0 }} />
           全部重置为原图色彩
         </button>
       </div>

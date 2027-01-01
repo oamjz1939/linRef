@@ -972,7 +972,8 @@ export const ReferenceCanvas: React.FC<ReferenceCanvasProps> = ({
             border: '1px dashed rgba(82, 82, 91, 0.7)',
             borderRadius: 14,
             padding: '28px 36px',
-            maxWidth: 420
+            width: 'max-content',
+            maxWidth: 'calc(100vw - 32px)'
           }}
         >
           <div style={{ fontSize: 16, fontWeight: 700, color: '#d4d4d8', marginBottom: 8 }}>

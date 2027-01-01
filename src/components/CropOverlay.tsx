@@ -349,10 +349,15 @@ export const CropOverlay: React.FC<CropOverlayProps> = ({
           left: '50%',
           bottom: 28,
           transform: 'translateX(-50%)',
+          width: 'max-content',
+          maxWidth: 'calc(100vw - 24px)',
           display: 'flex',
+          flexWrap: 'wrap',
           alignItems: 'center',
-          gap: 10,
-          padding: '8px 14px',
+          justifyContent: 'center',
+          rowGap: 6,
+          columnGap: 8,
+          padding: '8px 12px',
           backgroundColor: 'rgba(24, 24, 27, 0.95)',
           backdropFilter: 'blur(14px)',
           border: '1px solid rgba(63, 63, 70, 0.85)',
@@ -369,10 +374,12 @@ export const CropOverlay: React.FC<CropOverlayProps> = ({
             gap: 6,
             paddingRight: 8,
             borderRight: '1px solid rgba(63, 63, 70, 0.6)',
-            color: '#a1a1aa'
+            color: '#a1a1aa',
+            whiteSpace: 'nowrap',
+            flexShrink: 0
           }}
         >
-          <Crop size={14} color="#38bdf8" />
+          <Crop size={14} color="#38bdf8" style={{ flexShrink: 0 }} />
           <span style={{ fontWeight: 600, color: '#e4e4e7' }}>剪裁图片</span>
           <span style={{ fontSize: 11, fontVariantNumeric: 'tabular-nums' }}>
             {Math.round(crop.width * 100)}% × {Math.round(crop.height * 100)}%
@@ -393,10 +400,12 @@ export const CropOverlay: React.FC<CropOverlayProps> = ({
             color: '#ffffff',
             fontWeight: 600,
             fontSize: 12,
-            cursor: 'pointer'
+            cursor: 'pointer',
+            whiteSpace: 'nowrap',
+            flexShrink: 0
           }}
         >
-          <Check size={14} />
+          <Check size={14} style={{ flexShrink: 0 }} />
           确认裁切 (Enter)
         </button>
 
@@ -413,10 +422,12 @@ export const CropOverlay: React.FC<CropOverlayProps> = ({
             backgroundColor: '#27272a',
             color: '#e4e4e7',
             fontSize: 12,
-            cursor: 'pointer'
+            cursor: 'pointer',
+            whiteSpace: 'nowrap',
+            flexShrink: 0
           }}
         >
-          <RotateCcw size={13} />
+          <RotateCcw size={13} style={{ flexShrink: 0 }} />
           重置原图
         </button>
 
@@ -433,10 +444,12 @@ export const CropOverlay: React.FC<CropOverlayProps> = ({
             backgroundColor: 'transparent',
             color: '#a1a1aa',
             fontSize: 12,
-            cursor: 'pointer'
+            cursor: 'pointer',
+            whiteSpace: 'nowrap',
+            flexShrink: 0
           }}
         >
-          <X size={14} />
+          <X size={14} style={{ flexShrink: 0 }} />
           取消 (Esc)
         </button>
       </div>
